@@ -1,6 +1,7 @@
 package view
 
 import (
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,6 +35,64 @@ type damageView struct {
 	Table []skillRow
 	// Timing: how often the attack goes, for the damage per second.
 	Timing calc.Timing
+	// Converters: every element against the target, when the attack takes
+	// the weapon's element (empty when the skill has its own element or
+	// there is no target).
+	Converters []Converter
+}
+
+// Converter is one attack element against the target: the element table's
+// % on it, and whether it does the most damage put on as the LATAM
+// elemental converters put it (EFST_ATTACK_PROPERTY_*: the status ATK
+// stays neutral, see calc.AttackPropertyOn).
+type Converter struct {
+	Element  string // calc element ("Fire"...)
+	Label    string
+	Pct      int  // the element table's % on the target (weapon ATK)
+	Best     bool // the most expected damage (none when no element gains)
+	Selected bool // the attack's element now (forced or the weapon's)
+	Forced   bool // put on the attack (a click on it goes back to the weapon's)
+}
+
+// converterElements are the attack elements, in the element table's order.
+var converterElements = []string{"Neutral", "Water", "Earth", "Fire", "Wind", "Poison", "Holy", "Dark", "Ghost", "Undead"}
+
+// converters lists every attack element against m, the one with the most
+// expected damage marked Best when it beats the weapon's element.
+func converters(b calc.Build, r calc.Result, c *gamedata.Catalog, m *gamedata.Monster, atk calc.Attack, l string) []Converter {
+	weapon := atk
+	weapon.Element = ""
+	wd := calc.Damage(b, r, c, m, weapon)
+	cur := wd.Element
+	if atk.Element != "" {
+		cur = calc.Damage(b, r, c, m, atk).Element
+	}
+	var out []Converter
+	same, best, bestExp := true, -1, wd.Expected*1.0005
+	for _, e := range converterElements {
+		// As a converter puts it (the status ATK stays neutral).
+		bb := b
+		bb.Atk.States = maps.Clone(b.Atk.States)
+		calc.SetAttackProperty(&bb, e)
+		x := atk
+		x.Element = e
+		d := calc.Damage(bb, r, c, m, x)
+		if d.Expected != wd.Expected {
+			same = false
+		}
+		if d.Expected > bestExp {
+			best, bestExp = len(out), d.Expected
+		}
+		out = append(out, Converter{Element: e, Label: tr(l, elementPT[e]), Pct: d.EleAtkPct,
+			Selected: cur == e, Forced: atk.Element == e})
+	}
+	if same { // the skill's own element: no element changes anything
+		return nil
+	}
+	if best >= 0 {
+		out[best].Best = true
+	}
+	return out
 }
 
 type atkSkill struct {
@@ -158,6 +217,7 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 		v.TargetInfo = append(v.TargetInfo, bonusLine{"Dano recebido", itoa(m.DamageTaken) + "%"})
 	}
 	v.Dmg = calc.Damage(b, r, c, m, atk)
+	v.Converters = converters(b, r, c, m, atk, l)
 	v.ElementName = tr(l, elementPT[v.Dmg.Element])
 	v.Timing = calc.AttackTiming(r, c, b.Atk.Skill, b.Atk.Level)
 	return v

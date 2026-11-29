@@ -227,12 +227,22 @@ def main():
                 if not any(o[2] for o in opts):
                     continue  # no bonus: a formula state only
                 total += 1
+                # isMasteryAtk: the ATK is mastery ATK, added after the ATK
+                # multipliers (Esferas Espirituais: 3 a sphere, rAthena's
+                # battle_get_spiritball_damage into masteryAtk).
+                # Not Grito de Guerra: rAthena (renewal) adds its 30 to the status
+                # ATK (batk), neither mastery nor equipment ATK; it stays
+                # equipment ATK until a replay settles it.
+                mastery = (f.get('isMasteryAtk') or '').strip() == 'true' and name != 'Crazy Uproar'
                 scripts, missing = {}, set()
                 for v, lab, pairs, var, val in opts:
                     parts = []
                     for k, expr in pairs:
                         n = ev(expr, var, val)
-                        sc = script_for(k, n, skill_code) if n is not None else None
+                        if mastery and k == 'atk' and n is not None:
+                            sc = f'bonus bMasteryAtk,{n};'
+                        else:
+                            sc = script_for(k, n, skill_code) if n is not None else None
                         if sc is None:
                             missing.add(k)
                         elif n != 0:

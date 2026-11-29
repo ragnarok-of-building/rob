@@ -36,6 +36,7 @@ type shellState struct {
 	midFor *Window // the tab the middle scroll is at
 	// weaponEle: the summary's "use the weapon's element" button.
 	weaponEle widget.Clickable
+	conv      [10]widget.Clickable // the summary's attack elements
 }
 
 type shellTab struct {
@@ -491,8 +492,11 @@ func (a *App) resumoBody(gtx C) D {
 					B(th, a.T("Resumo")).Sz(13).C(ColTitleText).W(),
 					label("Habilidade principal"), skillSel,
 					label("Alvo"), target,
-					hero,
 				}
+				if w := a.converterRow(d, &s.conv); w != nil {
+					ws = append(ws, w)
+				}
+				ws = append(ws, hero)
 				if fx := a.itemEffects(v); fx != nil {
 					ws = append(ws, fx)
 				}

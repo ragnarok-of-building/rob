@@ -146,6 +146,7 @@ type damageState struct {
 	ratio    NumInput
 	hits     NumInput
 	ele      Select
+	conv     [10]widget.Clickable
 	variant  Select
 	stack    NumInput
 	auto     widget.Clickable
@@ -281,7 +282,11 @@ func (a *App) damageBody(gtx C) D {
 			return dd
 		})
 	}
-	kids = append(kids, Row(4, atkRow...), Row(4, atkRow2...), a.ratioSource(d))
+	kids = append(kids, Row(4, atkRow...), Row(4, atkRow2...))
+	if w := a.converterRow(d, &a.damage.conv); w != nil {
+		kids = append(kids, w)
+	}
+	kids = append(kids, a.ratioSource(d))
 
 	if d.Target == nil {
 		kids = append(kids, func(gtx C) D {
@@ -549,4 +554,58 @@ func (a *App) skillTableW(gtx C, d view.DamageView) D {
 	}
 	rows = append(rows, T(th, a.T("Cada habilidade no nível aprendido, com os mesmos estados e elemento do ataque escolhido. * = % lido da descrição.")).Sz(SmallText).C(ColMuted).Wrapping().W())
 	return Col(1, rows...)(gtx)
+}
+
+// elementTint is an element's button color and text color in the theme.
+func elementTint(e string) (fill, ink color.NRGBA) {
+	light := map[string]uint32{"Neutral": 0xe4e4e4, "Water": 0xa9cdef, "Earth": 0xdcc595, "Fire": 0xf6b896, "Wind": 0xbde3a6,
+		"Poison": 0xd5b8ec, "Holy": 0xbfeaf3, "Dark": 0x55505f, "Ghost": 0xcfd8da, "Undead": 0xe6b4c6}
+	darkFill := map[string]uint32{"Neutral": 0x4a4f57, "Water": 0x22507a, "Earth": 0x6a5124, "Fire": 0x8a3f22, "Wind": 0x335f2b,
+		"Poison": 0x5b2f7a, "Holy": 0x2a6670, "Dark": 0x232129, "Ghost": 0x4b5b5e, "Undead": 0x6e2a44}
+	if dark {
+		return plain(darkFill[e]), plain(0xf2f2f2)
+	}
+	if e == "Dark" {
+		return plain(light[e]), plain(0xf2f2f2)
+	}
+	return plain(light[e]), plain(0x2b2b2b)
+}
+
+// converterRow: every attack element against the target, each with the
+// element table's % on it, the one with the most damage in bold, the one
+// the attack has pressed. A click puts that element on the attack as a converter does (the
+// damage is computed again); a click on the one put there goes back to the
+// weapon's. Each window passes its own buttons, in a grid of 5 columns
+// when they fit, else 2.
+func (a *App) converterRow(d view.DamageView, clicks *[10]widget.Clickable) layout.Widget {
+	if len(d.Converters) == 0 {
+		return nil
+	}
+	th := a.Th
+	var cells []layout.Widget
+	for i, cv := range d.Converters {
+		if i >= len(clicks) {
+			break
+		}
+		cl := &clicks[i]
+		cells = append(cells, func(gtx C) D {
+			if cl.Clicked(gtx) {
+				e := cv.Element
+				if cv.Forced {
+					e = ""
+				}
+				a.Edit(func(b *calc.Build) { calc.SetAttackProperty(b, e) })
+			}
+			fill, ink := elementTint(cv.Element)
+			label := cv.Label + " " + strconv.Itoa(cv.Pct) + "%"
+			return Button{Label: label, Tint: fill, Ink: ink, Bold: cv.Best, Down: cv.Selected, Wide: true}.Layout(gtx, th, cl)
+		})
+	}
+	return func(gtx C) D {
+		cols := 2
+		if gtx.Constraints.Max.X >= gtx.Dp(5*112) {
+			cols = 5
+		}
+		return Col(3, T(th, a.T("Elemento do ataque:")).C(ColLabel).W(), Grid(cols, 4, 4, cells))(gtx)
+	}
 }

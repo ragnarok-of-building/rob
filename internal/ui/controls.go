@@ -28,6 +28,10 @@ type Button struct {
 	Bold     bool
 	Wide     bool // fill the width available
 	Arrow    int  // an arrow after the label: ArrowDown (closed), ArrowUp (open)
+	// Tint fills the button with a color (an element's) instead of the
+	// theme's, with Ink for the text; zero = the theme's.
+	Tint, Ink color.NRGBA
+	Down      bool // drawn pressed: the option in use
 }
 
 // The arrows of what folds away.
@@ -50,7 +54,7 @@ func (b Button) Layout(gtx C, th *Theme, cl *widget.Clickable) D {
 		return b.draw(gtx, th, false, false, true)
 	}
 	return cl.Layout(gtx, func(gtx C) D {
-		d := b.draw(gtx, th, cl.Hovered(), cl.Pressed(), false)
+		d := b.draw(gtx, th, cl.Hovered(), cl.Pressed() || b.Down, false)
 		pointerCursor(gtx, d.Size)
 		return d
 	})
@@ -64,6 +68,8 @@ func (b Button) draw(gtx C, th *Theme, hover, pressed, disabled bool) D {
 	}
 	if disabled {
 		t = t.C(rgb(0x999999))
+	} else if b.Tint.A != 0 {
+		t = t.C(b.Ink)
 	}
 	m := op.Record(gtx.Ops)
 	g := gtx
@@ -86,6 +92,9 @@ func (b Button) draw(gtx C, th *Theme, hover, pressed, disabled bool) D {
 	}
 	r := image.Rectangle{Max: image.Pt(w, h)}
 	top, bot := ColBtnA, ColBtnB
+	if b.Tint.A != 0 {
+		top, bot = lighten(lighten(b.Tint)), b.Tint
+	}
 	if pressed {
 		top, bot = bot, top
 	} else if hover {

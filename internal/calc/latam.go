@@ -77,10 +77,11 @@ func (in FormulaInput) LearnName(name string) int {
 }
 
 // Active reports whether a state/buff toggle (named after its skill) is on.
-func (in FormulaInput) Active(name string) bool { return in.States[stateKey(name)] != 0 }
+// An automatic state turned off ("—", autoOff) is off.
+func (in FormulaInput) Active(name string) bool { return in.States[stateKey(name)] > 0 }
 
 // ActiveLv returns the level chosen for a leveled state (e.g. stacks, spins).
-func (in FormulaInput) ActiveLv(name string) int { return in.States[stateKey(name)] }
+func (in FormulaInput) ActiveLv(name string) int { return max(0, in.States[stateKey(name)]) }
 
 // CelestialSpace reports whether the Sky Emperor space is active (Unity counts as all).
 func (in FormulaInput) CelestialSpace(space int) bool {

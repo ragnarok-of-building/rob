@@ -496,12 +496,17 @@ func learnedLv(b Build, c *gamedata.Catalog, code string) int {
 // so choosing another element by hand is an ordinary endow again.
 const attackProperty = "Attack Property"
 
-// SetAttackProperty puts the endow on the build.
+// SetAttackProperty puts the endow on the build, as the LATAM elemental
+// converters do; "" takes it off (back to the weapon's element).
 func SetAttackProperty(b *Build, ele string) {
+	b.Atk.Element = ele
+	if ele == "" {
+		delete(b.Atk.States, stateKey(attackProperty))
+		return
+	}
 	if b.Atk.States == nil {
 		b.Atk.States = map[string]int{}
 	}
-	b.Atk.Element = ele
 	b.Atk.States[stateKey(attackProperty)] = slices.Index(Elements, ele) + 1
 }
 
