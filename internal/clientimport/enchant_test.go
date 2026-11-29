@@ -64,7 +64,7 @@ func TestNPCEnchants(t *testing.T) {
 // Automatron (Lisa) equipment get their NPC's enchants.
 func TestNPCEnchantTables(t *testing.T) {
 	items := map[int]*gamedata.Item{}
-	for _, id := range []int{20847, 15377, 450127, 4700, 4742, 29535, 310082} {
+	for _, id := range []int{20847, 15377, 450127, 460157, 4700, 4742, 29535, 310082, 310096, 310155} {
 		items[id] = &gamedata.Item{ID: id}
 	}
 	items[20847].Type, items[20847].Locations = "Armor", []string{"Garment"}
@@ -78,6 +78,13 @@ func TestNPCEnchantTables(t *testing.T) {
 	}
 	if e := c.Enchants[450127]; !slices.Contains(e[1], 310082) { // B-DEF, module 1000105
 		t.Errorf("Colete Automatron A: %v, want B-DEF", e)
+	}
+	if e := c.Enchants[450127]; !slices.Contains(e[1], 310155) { // H-Corporal
+		t.Errorf("Colete Automatron A: %v, want the skill modules", e)
+	}
+	// The shield takes the general modules but no skill module (H-).
+	if e := c.Enchants[460157]; !slices.Contains(e[1], 310096) || slices.Contains(e[1], 310155) {
+		t.Errorf("Escudo Automatron A: %v, want M-HPMax and no H-Corporal", e)
 	}
 }
 

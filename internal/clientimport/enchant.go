@@ -314,12 +314,15 @@ func addAutomatronEnchants(c *gamedata.Catalog, known func([]int) []int) {
 		return out
 	}
 	garment := mods(1000105, 1000106, 1000125, 1000126, 1000127, 1000135, 1000142, 1000208)
-	armor := mods(append([]int{1000105, 1000106, 1000122, 1000123, 1000124, 1000128, 1000129, 1000130, 1000131, 1000132, 1000133, 1000207, 1000140}, rng(1000152, 1000202)...)...)
+	// The armor's general modules, then its skill modules (H-, 1000152-1000202).
+	armorGeneral := mods(1000105, 1000106, 1000122, 1000123, 1000124, 1000128, 1000129, 1000130, 1000131, 1000132, 1000133, 1000207, 1000140)
+	armor := append(append([]int{}, armorGeneral...), mods(rng(1000152, 1000202)...)...)
 	shoes := mods(append([]int{1000105, 1000106, 1000119, 1000120, 1000121, 1000134, 1000141}, rng(1000144, 1000149)...)...)
 	acc := mods(append(rng(1000107, 1000118), 1000136, 1000137, 1000138, 1000139, 1000143)...)
-	// The shields are not in the script: every module of the garment, armor
-	// and leg lists, like the Escudo Ilusión.
-	shield := append(append(append([]int{}, garment...), armor...), shoes...)
+	// The shields are not in the script: the garment, armor and leg lists'
+	// modules, like the Escudo Ilusión, but not the skill modules (H-),
+	// which players say the shield does not take (2026-11-29).
+	shield := append(append(append([]int{}, garment...), armorGeneral...), shoes...)
 	for ids, list := range map[[4]int][]int{
 		{480020, 480021}: garment, {450127, 450128}: armor, {470022, 470023}: shoes, {490024, 490025, 490026, 490027}: acc,
 		{460157, 460158}: shield,
