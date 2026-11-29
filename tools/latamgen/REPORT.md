@@ -1,6 +1,6 @@
 # latamgen report
 
-Translated: 246 · partial: 29 · not translated: 33
+Translated: 251 · partial: 29 · not translated: 31
 
 - AbyssChaser · Deft Stab (ABC_DEFT_STAB): partial: not simulated: damageRepeat
 - AbyssChaser · Chain Reaction Shot (ABC_CHAIN_REACTION_SHOT): partial: not simulated: part2
@@ -10,6 +10,7 @@ Translated: 246 · partial: 29 · not translated: 33
 - ArchMage · Destructive Hurricane (AG_DESTRUCTIVE_HURRICANE): partial: not simulated: part2
 - ArchMage · Crystal Impact (AG_CRYSTAL_IMPACT): partial: not simulated: part2, damageRepeat
 - ArchMage · Astral Strike (AG_ASTRAL_STRIKE): partial: not simulated: part2
+- Archer · **Charge Arrow**: skill not found in the client
 - Cardinal · Arbitrium (CD_ARBITRIUM): partial: not simulated: part2
 - Creator · **Acid Bomb** (CR_ACIDDEMONSTRATION): not translated: Unsupported monster.data.vit
 - Doram · **Silvervine Stem Spear** (SU_SV_STEMSPEAR): not translated: Unsupported param _input
@@ -29,9 +30,6 @@ Translated: 246 · partial: 29 · not translated: 33
 - Mechanic · **Arm Cannon** (NC_ARMSCANNON): not translated: Unsupported identifier isDualCannon
 - Mechanic · **Power Swing** (NC_POWERSWING): not translated: Unsupported identifier isBattleWarrior
 - Meister · **Activation Attack Machine**: skill not found in the client
-- Meister · **Spark Blaster**: skill not found in the client
-- Meister · **Triple Laser**: skill not found in the client
-- Meister · **Mighty Smash**: skill not found in the client
 - NightWatch · Mission Bombard (NW_MISSION_BOMBARD): partial: not simulated: part2, damageRepeat
 - Paladin · **Shield Chain** (PA_SHIELDCHAIN): not translated: Unsupported input.equipmentBonus
 - Rebellion · **Dragon Tail** (RL_D_TAIL): not translated: Unsupported this.bonuses

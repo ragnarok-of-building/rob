@@ -102,4 +102,10 @@ func init() {
 				return (400*lv(in) + pow) * bl(in) * all
 			}})
 	}
+	// latam-ro-calc translates Laser Triplo itself since 0.1.235, and its
+	// formula then wins over the wikiAdd above, with the whole crit damage.
+	// Keep half on both crit skills, whichever formula is in.
+	for _, code := range []string{"MT_TRIPLE_LASER", "BO_MAYHEMIC_THORNS"} {
+		wikiFix(code, func(f *SkillFormula) { f.CanCrit, f.CritRate, f.CritDmg = crit, 1, critDmgHalf })
+	}
 }
