@@ -26,7 +26,16 @@ type ClassBuff struct {
 	// itself at the level learned in the skill tree (this skill's ID); the
 	// value autoOff turns it off ("—").
 	AutoSkill int
+	// AutoValue: a state on by itself at this value (autoStates), with
+	// autoOff for "—" as for AutoSkill.
+	AutoValue int
 }
+
+// autoStates are class states assumed by default, by job and state name:
+// an Inquisidor fights with 15 Esferas Espirituais (the user, 2026-11-29;
+// replays do not record the sphere count, and Fogueira Espiritual hits
+// three times only with 11 or more).
+var autoStates = map[string]map[string]int{"JT_INQUISITOR": {"Total Spirit": 15}}
 
 // autoOff is an automatic buff turned off by the player.
 const autoOff = -1
@@ -126,6 +135,17 @@ func ClassBuffsFor(c *gamedata.Catalog, jobID int) []ClassBuff {
 		}
 		seen[cb.Key] = true
 		out = append(out, cb)
+	}
+	if j := c.Jobs[jobID]; j != nil {
+		for name, v := range autoStates[j.Code] {
+			for i := range out {
+				if out[i].Key == stateKey(name) {
+					out[i].AutoValue = v
+					out[i].Choices = slices.Clone(out[i].Choices)
+					out[i].Choices[0] = [2]string{strconv.Itoa(autoOff), "—"}
+				}
+			}
+		}
 	}
 	return out
 }

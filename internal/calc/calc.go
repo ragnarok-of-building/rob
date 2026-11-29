@@ -386,12 +386,18 @@ func Normalize(b *Build, c *gamedata.Catalog) (notes []string) {
 				at.States[cb.Key] = lv
 			}
 		}
+		if cb.AutoValue != 0 && at.States[cb.Key] == 0 {
+			if at.States == nil {
+				at.States = map[string]int{}
+			}
+			at.States[cb.Key] = cb.AutoValue
+		}
 	}
 	for k, v := range at.States {
 		switch {
 		case !allowed[k] || v == 0:
 			delete(at.States, k)
-		case v == autoOff && own[k] != nil && own[k].AutoSkill != 0:
+		case v == autoOff && own[k] != nil && (own[k].AutoSkill != 0 || own[k].AutoValue != 0):
 		case own[k] != nil && own[k].validValue(v):
 		default:
 			at.States[k] = clamp(v, 0, max(10, top[k]))

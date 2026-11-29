@@ -115,7 +115,8 @@ func TestBuffSkillsExist(t *testing.T) {
 
 // Every generated class buff gives bonuses the calculator reads.
 func TestClassBuffScripts(t *testing.T) {
-	names := map[string]bool{"bAddSize": true, "bIgnoreDefClassRate": true, "bMagicAddRace": true, "bSkillAtk": true, "bNoSizeFix": true}
+	names := map[string]bool{"bAddSize": true, "bIgnoreDefClassRate": true, "bMagicAddRace": true, "bSkillAtk": true, "bNoSizeFix": true,
+		"bMasteryAtk": true} // damage.go: added after the ATK multipliers
 	for k := range buffBonusNames {
 		names[k] = true
 	}
@@ -294,5 +295,59 @@ func TestInquisitorFromClientDescriptions(t *testing.T) {
 	applyClassPassives(&b, c, "Book", bonus, extra)
 	if extra["bAddRace RC_Demon"] != 0 || bonus["bMasteryAtk"] != 0 {
 		t.Errorf("book: %v %v", bonus, extra)
+	}
+}
+
+// Esferas Espirituais: 3 mastery ATK a sphere, added after the ATK
+// multipliers (rAthena's battle_get_spiritball_damage into masteryAtk), not
+// equipment ATK. An Inquisidor replay (2026-11-29, 15 spheres) checks it:
+// as equipment ATK, Fogueira Espiritual came out 2% over the game.
+func TestSpiritSpheresAreMasteryATK(t *testing.T) {
+	c, err := gamedata.Load(filepath.Join("..", "..", "data", "gen", "catalog.json.gz"))
+	if err != nil {
+		t.Skip("catalog not generated")
+	}
+	var job int
+	for id, j := range c.Jobs {
+		if j.Code == "JT_INQUISITOR" {
+			job = id
+		}
+	}
+	b := Build{Job: job, BaseLv: 250, JobLv: 50, Atk: AttackChoice{States: map[string]int{stateKey("Total Spirit"): 15}}}
+	Normalize(&b, c)
+	if b.Atk.States[stateKey("Total Spirit")] != 15 {
+		t.Fatalf("spheres not kept: %v", b.Atk.States)
+	}
+	bonus, extra := map[string]int{}, map[string]int{}
+	applyClassBuffs(&b, c, bonus, extra)
+	if bonus["bMasteryAtk"] != 45 || bonus["bAtk"] != 0 {
+		t.Errorf("15 spheres: %v, want bMasteryAtk 45 and no bAtk", bonus)
+	}
+
+	// An Inquisidor has 15 by default; "—" turns them off.
+	key := stateKey("Total Spirit")
+	d := Build{Job: job, BaseLv: 250, JobLv: 50}
+	Normalize(&d, c)
+	if d.Atk.States[key] != 15 {
+		t.Errorf("default spheres: %v, want 15", d.Atk.States)
+	}
+	off := Build{Job: job, BaseLv: 250, JobLv: 50, Atk: AttackChoice{States: map[string]int{key: autoOff}}}
+	Normalize(&off, c)
+	in := FormulaInput{States: off.Atk.States}
+	if off.Atk.States[key] != autoOff || in.Active("Total Spirit") || in.ActiveLv("Total Spirit") != 0 {
+		t.Errorf("spheres turned off: %v", off.Atk.States)
+	}
+	if hits := latamByJob["JT_INQUISITOR"]["IQ_THIRD_FLAME_BOMB"].Hits(in); hits != 1 {
+		t.Errorf("Fogueira without spheres: %d hits, want 1", hits)
+	}
+	// Not for a Shura.
+	for id, j := range c.Jobs {
+		if j.Code == "JT_SURA" {
+			s := Build{Job: id, BaseLv: 175, JobLv: 60}
+			Normalize(&s, c)
+			if s.Atk.States[key] != 0 {
+				t.Errorf("Shura spheres by default: %v", s.Atk.States)
+			}
+		}
 	}
 }
