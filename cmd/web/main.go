@@ -66,6 +66,8 @@ func main() {
 		a.OpenFile = openFile
 		a.SaveFile = saveFile
 		a.ShareURL = shareURL
+		a.OpenURL = openURL
+		a.Version = version
 		a.NoPaste = true
 		saveOnHide(a)
 		openLinkedBuild(a)
@@ -222,6 +224,17 @@ func saveOnHide(a *ui.App) {
 // shareURL is this page's address with the build after "#b=": the part
 // after # never reaches a server and has no practical length limit.
 func shareURL(code string) string { return pageBase() + "#b=" + code }
+
+// openURL opens a link in a new tab; false when the browser blocked it
+// (window.open gives null). The new tab gets no handle on this page.
+func openURL(u string) bool {
+	w := js.Global().Call("open", u, "_blank")
+	if w.IsNull() || w.IsUndefined() {
+		return false
+	}
+	w.Set("opener", js.Null())
+	return true
+}
 
 // pageBase is the page's address without query or fragment.
 func pageBase() string {

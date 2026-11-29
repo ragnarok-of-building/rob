@@ -5,6 +5,39 @@ package view
 // TestTemplatesTranslated checks that every {{t "…"}} in the templates is
 // here.
 var dict = map[string][2]string{
+	// ---- Sobre ----
+	"Sobre":  {"About", "Acerca de"},
+	"versão": {"version", "versión"},
+	"Simulador de builds do Ragnarok Online LATAM: atributos, equipamentos, buffs e o dano de cada habilidade contra o alvo, com as fórmulas do servidor.": {
+		"Ragnarok Online LATAM build simulator: stats, equipment, buffs and each skill's damage against the target, with the server's formulas.",
+		"Simulador de builds de Ragnarok Online LATAM: atributos, equipos, buffs y el daño de cada habilidad contra el objetivo, con las fórmulas del servidor."},
+	"É gratuito e de código aberto. Erros de dano, itens faltando e sugestões podem ser mandados nas Issues do GitHub ou no Discord.": {
+		"It is free and open source. Damage errors, missing items and suggestions can be sent in the GitHub Issues or on Discord.",
+		"Es gratuito y de código abierto. Errores de daño, objetos faltantes y sugerencias se pueden enviar en los Issues de GitHub o por Discord."},
+	"Contato no Discord:":             {"Discord contact:", "Contacto en Discord:"},
+	"Copiar usuário":                  {"Copy username", "Copiar usuario"},
+	"Usuário do Discord copiado: ":    {"Discord username copied: ", "Usuario de Discord copiado: "},
+	"Código no GitHub":           {"Code on GitHub", "Código en GitHub"},
+	"Reportar um erro / sugerir": {"Report a bug / suggest", "Reportar un error / sugerir"},
+	"Apoie o projeto":            {"Support the project", "Apoya el proyecto"},
+	"O simulador é e sempre vai ser gratuito, sem nada bloqueado. Se ele te ajudou, uma doação ajuda a manter o tempo de desenvolvimento e as atualizações a cada patch.": {
+		"The simulator is and always will be free, with nothing locked. If it helped you, a donation helps keep up the development time and the updates after each patch.",
+		"El simulador es y siempre será gratuito, sin nada bloqueado. Si te ayudó, una donación ayuda a mantener el tiempo de desarrollo y las actualizaciones de cada parche."},
+	"Apoiar no Ko-fi": {"Support on Ko-fi", "Apoyar en Ko-fi"},
+	"O Ko-fi aceita cartão e PayPal, de qualquer país.": {"Ko-fi takes cards and PayPal, from any country.", "Ko-fi acepta tarjeta y PayPal, de cualquier país."},
+	"Créditos e fontes": {"Credits and sources", "Créditos y fuentes"},
+	"Itens, habilidades, descrições e ícones lidos dos arquivos do cliente.": {"Items, skills, descriptions and icons read from the client's files.", "Objetos, habilidades, descripciones e íconos leídos de los archivos del cliente."},
+	"Mecânicas, scripts de itens e tabelas de classes (GPL-3.0).":            {"Mechanics, item scripts and class tables (GPL-3.0).", "Mecánicas, scripts de objetos y tablas de clases (GPL-3.0)."},
+	"Fórmulas de dano das habilidades e monstros do LATAM (MIT).":            {"Skill damage formulas and LATAM monsters (MIT).", "Fórmulas de daño de las habilidades y monstruos de LATAM (MIT)."},
+	"Correções de fórmulas do rebalanceamento.":                              {"Fixes to the rebalance formulas.", "Correcciones de fórmulas del rebalanceo."},
+	"A interface (MIT / Unlicense).":                                         {"The interface (MIT / Unlicense).", "La interfaz (MIT / Unlicense)."},
+	"Ferramenta de fãs, sem afiliação com a Gravity ou com a operadora do RO LATAM.": {
+		"A fan tool, not affiliated with Gravity or with RO LATAM's operator.",
+		"Herramienta de fans, sin afiliación con Gravity ni con el operador de RO LATAM."},
+	"Ragnarok Online © Gravity Co., Ltd. & Lee Myoungjin. Nomes, ícones e imagens do jogo pertencem aos seus donos.": {
+		"Ragnarok Online © Gravity Co., Ltd. & Lee Myoungjin. The game's names, icons and images belong to their owners.",
+		"Ragnarok Online © Gravity Co., Ltd. & Lee Myoungjin. Los nombres, íconos e imágenes del juego pertenecen a sus dueños."},
+	"Link copiado: ": {"Link copied: ", "Enlace copiado: "},
 	// ---- optimizer ----
 	"Otimizador": {"Optimizer", "Optimizador"},
 	"Otimizar":   {"Optimize", "Optimizar"},

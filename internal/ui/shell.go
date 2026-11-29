@@ -50,7 +50,7 @@ func (a *App) shellTabs() []shellTab {
 		{a.wSkills, "Habilidades", 717}, {a.wEquip, "Equipamento", 2301}, {a.wBuffs, "Buffs", 505},
 		{a.wDamage, "Cálculos", 1101}, {a.wOptimize, "Otimizador", 984}, {a.wRdmg, "Replay", 603},
 		{a.wItems, "Banco de itens", 644}, {a.wSaved, "Builds", 617}, {a.wShare, "Compartilhar", 610},
-		{a.wSettings, "Configurações", 7036},
+		{a.wSettings, "Configurações", 7036}, {a.wAbout, "Sobre", 1550},
 	}
 }
 

@@ -48,6 +48,11 @@ type App struct {
 	// ShareURL makes a link that opens a build code in this program (the
 	// web page); nil where there is none.
 	ShareURL func(code string) string
+	// OpenURL opens a link in a new browser tab and reports whether it
+	// could; nil where there is no browser (the link is copied instead).
+	OpenURL func(url string) bool
+	// Version is the published build's version, shown on the Sobre tab.
+	Version string
 	// NoPaste: the paste service cannot be reached from here (in the
 	// browser paste.rs refuses pages: it sends no CORS headers).
 	NoPaste bool
@@ -71,7 +76,7 @@ type App struct {
 	// Windows.
 	wMenu, wBasic, wStatus, wEquip, wSkills, wBonus, wDamage, wBuffs, wOptimize *Window
 	wSaved, wShare, wHelp, wSlot, wRdmg, wItems, wCompare, wTraits, wSets       *Window
-	wSettings                                                                   *Window // a tab of the single window
+	wSettings, wAbout                                                           *Window // tabs of the single window
 
 	menu   menuState
 	basic  basicState
@@ -93,6 +98,7 @@ type App struct {
 	sets   setsState
 	items  itemsState
 	shell  shellState
+	about  aboutState
 
 	showReplayDamage bool // a replay with damage was just imported: open its window
 }
@@ -207,6 +213,8 @@ func (a *App) makeWindows() {
 	// Float windows (the slot's dropdown, Comparar, the help) stay above it.
 	a.wSettings = d.Add(&Window{ID: "win-settings", Title: "Configurações", NoShowAll: true})
 	a.wSettings.Body = a.settingsMenu
+	a.wAbout = d.Add(&Window{ID: "win-about", Title: "Sobre", NoShowAll: true})
+	a.wAbout.Body = a.aboutBody
 	d.Main = a.shellLayout
 	for _, t := range a.shellTabs() { // the first run opens on Equipamento
 		t.w.Open = t.w == a.wEquip
@@ -441,6 +449,7 @@ func (a *App) updateTitles() {
 	a.wShare.Title = a.T("Compartilhar Build")
 	a.wHelp.Title = a.T("Atalhos e comandos")
 	a.wSettings.Title = a.T("Configurações")
+	a.wAbout.Title = a.T("Sobre")
 	a.wRdmg.Title = a.T("Resumo de dano do replay")
 	a.wOptimize.Title = a.T("Otimizador")
 	a.wItems.Title = a.T("Banco de Itens")
