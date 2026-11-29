@@ -297,7 +297,7 @@ var dict = map[string][2]string{
 
 	// ---- damage window ----
 	"Ataque": {"Attack", "Ataque"}, "Ataque básico": {"Basic attack", "Ataque básico"}, "Golpes": {"Hits", "Golpes"},
-	"Elemento": {"Element", "Elemento"}, "Da arma": {"Weapon's", "Del arma"}, "Dano": {"Dmg", "Daño"}, "Linha de dano": {"Damage line", "Línea de daño"}, "Acúmulos": {"Stacks", "Acumulaciones"},
+	"Elemento": {"Element", "Elemento"}, "Elemento do ataque:": {"Attack element:", "Elemento del ataque:"}, "Da arma": {"Weapon's", "Del arma"}, "Dano": {"Dmg", "Daño"}, "Linha de dano": {"Damage line", "Línea de daño"}, "Acúmulos": {"Stacks", "Acumulaciones"},
 	"fórmula LATAM": {"LATAM formula", "fórmula LATAM"},
 	"(nível base, POW, maestrias e estados)":          {"(base level, POW, masteries and states)", "(nivel base, POW, maestrías y estados)"},
 	"(corrigida pelo bROWiki)":                        {"(corrected by bROWiki)", "(corregida por bROWiki)"},
