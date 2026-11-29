@@ -363,6 +363,21 @@ func init() {
 		Element: "Undead",
 		Melee:   meleeNever,
 	})
+	regJob("JT_ARCHER", &SkillFormula{
+		Code: "AC_DOUBLE",
+		Name: "Double Strafe",
+		Ratio: func(in FormulaInput) float64 {
+			return (90 + (float64(in.Lv) * 10))
+		},
+		Hits: constHits(2),
+	})
+	regJob("JT_ARCHER", &SkillFormula{
+		Code: "AC_SHOWER",
+		Name: "Arrow Shower",
+		Ratio: func(in FormulaInput) float64 {
+			return (150 + (float64(in.Lv) * 10))
+		},
+	})
 	regJob("JT_ASSASSIN_H", &SkillFormula{
 		Code: "ASC_METEORASSAULT",
 		Name: "Meteor Assault",
@@ -579,7 +594,7 @@ func init() {
 		Weapons: []string{"2hSword", "2hSpear"},
 	})
 	regJob("JT_DRAGON_KNIGHT", &SkillFormula{
-		Code:       "RK_DRAGONBREATH",
+		Code:       "DK_DRAGONIC_BREATH",
 		Name:       "Dragonic Breath",
 		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
@@ -1362,6 +1377,44 @@ func init() {
 			return (((float64(in.Lv) * tern(in.MonIs("race", "formless", "insect"), 3750, 3600)) + (in.T(POW) * 10)) * float64(in.BaseLv) / 100)
 		},
 		Melee: meleeAlways,
+	})
+	regJob("JT_MEISTER", &SkillFormula{
+		Code:       "MT_SPARK_BLASTER",
+		Name:       "Spark Blaster",
+		Rebalanced: true,
+		Ratio: func(in FormulaInput) float64 {
+			return (((250 + (float64(in.Lv) * 750)) + (in.T(POW) * 7)) * float64(in.BaseLv) / 100)
+		},
+		Hits:          constHits(2),
+		IgnoreDef:     true,
+		IgnoreSoftDef: true,
+		Melee:         meleeNever,
+	})
+	regJob("JT_MEISTER", &SkillFormula{
+		Code:       "MT_TRIPLE_LASER",
+		Name:       "Triple Laser",
+		Rebalanced: true,
+		Ratio: func(in FormulaInput) float64 {
+			return (((300 + (float64(in.Lv) * 600)) + (in.T(POW) * 10)) * float64(in.BaseLv) / 100)
+		},
+		Hits:    constHits(3),
+		CanCrit: always,
+		Melee:   meleeNever,
+	})
+	regJob("JT_MEISTER", &SkillFormula{
+		Code:       "MT_MIGHTY_SMASH",
+		Name:       "Mighty Smash",
+		Rebalanced: true,
+		Ratio: func(in FormulaInput) float64 {
+			return (((tern(in.Active("Axe Stomp"), 150, 100) + (float64(in.Lv) * 300)) + (in.T(POW) * 7)) * float64(in.BaseLv) / 100)
+		},
+		Hits: func(in FormulaInput) int {
+			return int((func() float64 {
+				return tern(in.Active("Axe Stomp"), 5, 3)
+			})())
+		},
+		Melee:   meleeAlways,
+		Weapons: []string{"1hAxe", "2hAxe"},
 	})
 	regJob("JT_MERCHANT", &SkillFormula{
 		Code: "MC_MAMMONITE",
@@ -4313,6 +4366,9 @@ func init() {
 		{Key: stateKey("Axe Stomp"), Label: "Machado Esmagador", Choices: [][2]string{{"5", "Sim"}, {"0", "Não"}}},
 	})
 	regStates("JT_MECHANIC_H", []StateOption{
+		{Key: stateKey("Axe Stomp"), Label: "Machado Esmagador", Choices: [][2]string{{"5", "Sim"}, {"0", "Não"}}},
+	})
+	regStates("JT_MEISTER", []StateOption{
 		{Key: stateKey("Axe Stomp"), Label: "Machado Esmagador", Choices: [][2]string{{"5", "Sim"}, {"0", "Não"}}},
 	})
 	regStates("JT_MINSTREL", []StateOption{
