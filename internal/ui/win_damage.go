@@ -467,6 +467,11 @@ func (a *App) damageTable(d view.DamageView) layout.Widget {
 		rows = append(rows,
 			row("Chance de acerto", T(th, f1(dm.HitChance)+"%").W()),
 			row("Dano esperado", T(th, num(int64(dm.Expected+0.5))).W(), small(a.T("por uso, com erros e críticos"))),
+		)
+		if w := a.autocastBox(d); w != nil {
+			rows = append(rows, w)
+		}
+		rows = append(rows,
 			row("Usos para matar", B(th, strconv.Itoa(dm.HitsToKill)).W(), small(a.T("(dano médio)"))),
 			row("Elemento do ataque", T(th, d.ElementName).W()),
 		)

@@ -400,7 +400,8 @@ var dict = map[string][2]string{
 	"Dano normal": {"Normal damage", "Daño normal"}, "(média": {"(avg", "(media"}, "chance": {"chance", "probabilidad"},
 	"Chance de acerto": {"Hit chance", "Probabilidad de acierto"}, "Dano esperado": {"Expected damage", "Daño esperado"},
 	"por uso, com erros e críticos": {"per use, with misses and crits", "por uso, con fallos y críticos"},
-	"Usos para matar":               {"Uses to kill", "Usos para matar"}, "(dano médio)": {"(average damage)", "(daño medio)"},
+	"autocast":                      {"autocast", "autocast"}, "%s%% de chance": {"%s%% chance", "%s%% de probabilidad"},
+	"Usos para matar": {"Uses to kill", "Usos para matar"}, "(dano médio)": {"(average damage)", "(daño medio)"},
 	"Elemento do ataque":               {"Attack element", "Elemento del ataque"},
 	"Como foi calculado (golpe médio)": {"How it was calculated (average hit)", "Cómo se calculó (golpe medio)"},
 	"Base: fórmula física do rAthena (renewal) com os ajustes do LATAM medidos pelo latam-ro-calc (MIT).": {

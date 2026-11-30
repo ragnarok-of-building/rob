@@ -39,6 +39,9 @@ var (
 	ColGrade      = rgb(0xb5179e)
 	ColCompare    = rgb(0xa86f00) // the equipment window's comparison (amber)
 	ColCompareBg  = rgb(0xfff4d6)
+	ColAuto       = rgb(0x6b3fa0) // a skill the gear casts by itself (purple)
+	ColAutoLight  = rgb(0xa98bd4) // a second autocast
+	ColSkillPart  = rgb(0x5b86cf) // the skill's own share next to its autocasts
 	ColOn         = rgb(0x6aa84f)
 	ColLink       = rgb(0x1d4fa8)
 	ColMuted      = rgb(0x6b6b6b)

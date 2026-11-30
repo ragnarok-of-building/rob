@@ -393,6 +393,9 @@ func (a *App) resumoBody(gtx C) D {
 				extra = append(extra, Row(4, killParts...), hit)
 				ws = append(ws, Row(14, extra...))
 			}
+			if w := a.autocastBox(d); w != nil {
+				ws = append(ws, w)
+			}
 			ws = append(ws, a.dpsRows(d, expected, cmp, cv.D, cexp)...)
 			if w := a.elementWarning(d); w != nil {
 				ws = append(ws, w)
@@ -582,4 +585,85 @@ func gainText(now, other float64, lang string) string {
 		return "▲ +" + txt + "%"
 	}
 	return "▼ −" + txt + "%"
+}
+
+// autocastBox splits the damage per use between the skill and what the gear
+// casts by itself on using it: a thin bar with each one's share and a
+// legend (the autocasts in purple). nil when there is none.
+func (a *App) autocastBox(d view.DamageView) layout.Widget {
+	if len(d.Autocasts) == 0 || d.Dmg.Expected <= 0 {
+		return nil
+	}
+	th := a.Th
+	total := d.Dmg.Expected
+	type part struct {
+		name, note string
+		val        float64
+		col        color.NRGBA
+	}
+	own := total
+	for _, ac := range d.Autocasts {
+		own -= ac.Rate * ac.Expected
+	}
+	parts := []part{{name: d.Autocasts[0].On, val: own, col: ColSkillPart}}
+	for i, ac := range d.Autocasts {
+		note := a.T("autocast")
+		if ac.Rate < 1 {
+			note += " · " + fmt.Sprintf(a.T("%s%% de chance"), strconv.FormatFloat(ac.Rate*100, 'f', -1, 64))
+		}
+		col := ColAuto
+		if i > 0 {
+			col = ColAutoLight
+		}
+		parts = append(parts, part{name: ac.Name + " " + a.T("Nv.") + " " + strconv.Itoa(ac.Lv), note: note, val: ac.Rate * ac.Expected, col: col})
+	}
+	bar := func(gtx C) D {
+		w, h, r := gtx.Constraints.Max.X, gtx.Dp(8), gtx.Dp(4)
+		x := 0
+		for i, p := range parts {
+			x1 := x + int(math.Round(float64(w)*p.val/total))
+			if i == len(parts)-1 {
+				x1 = w
+			}
+			nw, ne := 0, 0
+			if i == 0 {
+				nw = r
+			}
+			if i == len(parts)-1 {
+				ne = r
+			}
+			FillRound(gtx, image.Rect(x, 0, x1, h), p.col, nw, ne, ne, nw)
+			x = x1
+		}
+		return D{Size: image.Pt(w, h)}
+	}
+	ws := []layout.Widget{bar}
+	for _, p := range parts {
+		swatch := func(gtx C) D {
+			s := gtx.Dp(9)
+			FillRound(gtx, image.Rect(0, 0, s, s), p.col, 2, 2, 2, 2)
+			return D{Size: image.Pt(s, s)}
+		}
+		name := []layout.Widget{T(th, p.name).Sz(SmallText).W()}
+		if p.note != "" {
+			name = append(name, B(th, p.note).Sz(SmallText).C(ColAuto).W())
+		}
+		pct := strconv.FormatFloat(100*p.val/total, 'f', 0, 64) + "%"
+		ws = append(ws, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(swatch), layout.Rigid(Gap(5, 0)),
+				layout.Flexed(1, Row(5, name...)),
+				layout.Rigid(B(th, view.FmtInt(int64(p.val+0.5))).Sz(SmallText).W()),
+				layout.Rigid(Gap(6, 0)),
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints.Min.X = gtx.Dp(28)
+					return layout.E.Layout(gtx, T(th, pct).Sz(SmallText).C(ColMuted).W())
+				}),
+			)
+		})
+	}
+	return func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Inset{Top: unit.Dp(5), Bottom: unit.Dp(3)}.Layout(gtx, Col(3, ws...))
+	}
 }
