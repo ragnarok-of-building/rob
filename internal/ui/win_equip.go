@@ -35,6 +35,8 @@ type slotState struct {
 	key  string  // the slot being edited ("" = none)
 	card int     // -1: picking the item itself; else the card/enchant position
 	cmp  bool    // editing the comparison's piece, not the build (compare.go)
+	// bestBA opens the Melhores BAs window on the item (win_ba.go).
+	bestBA widget.Clickable
 	// focus: the search takes the focus on the next frame (another slot,
 	// card or enchant position was chosen with the window open).
 	focus bool
@@ -609,7 +611,20 @@ func (a *App) randomOpts(sv view.SlotView) layout.Widget {
 		if sv.MaxOpts > 0 {
 			title += fmt.Sprintf(" (%d/%d)", len(sv.Opts), sv.MaxOpts)
 		}
-		rows := []layout.Widget{B(th, title).C(ColTitleText).W()}
+		head := B(th, title).C(ColTitleText).W()
+		if !s.cmp && sv.MaxOpts > 0 {
+			if s.bestBA.Clicked(gtx) {
+				a.openBA(s.key)
+			}
+			t := head
+			head = func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, t),
+					layout.Rigid(func(gtx C) D { return Button{Label: a.T("Melhores BAs")}.Layout(gtx, th, &s.bestBA) }),
+				)
+			}
+		}
+		rows := []layout.Widget{head}
 		for i, o := range sv.Opts {
 			i, o := i, o
 			rows = append(rows, func(gtx C) D {

@@ -211,6 +211,16 @@ func BuildCatalog(clientDir, rathenaDir, out string, progress Progress) (*gameda
 	if _, err := clientimport.ItemOptCounts(c, filepath.Join(filepath.Dir(mobs), "extra-option-table.ts"), aegis); err != nil {
 		progress("Tabela de bônus aleatórios do latam-ro-calc não lida: " + err.Error())
 	}
+	// bROWiki's combiner tables (python -I tools/browiki/randomopts.py):
+	// LATAM's own options per position, over the counts above.
+	if n, unmatched, err := clientimport.WikiItemOpts(c, filepath.Join(filepath.Dir(rathenaDir), "browiki", "randomopts.json")); err != nil {
+		progress("Bônus aleatórios do bROWiki não lidos (rode tools/browiki/randomopts.py): " + err.Error())
+	} else {
+		progress(fmt.Sprintf("Bônus aleatórios do bROWiki: %d itens", n))
+		if len(unmatched) > 0 {
+			progress("Bônus do bROWiki sem correspondência: " + strings.Join(unmatched, " | "))
+		}
+	}
 	progress("Lendo a lista de encantamentos do cliente…")
 	if _, err := clientimport.ImportEnchants(clientDir, c, aegis); err != nil {
 		progress("Lista de encantamentos não lida: " + err.Error())
