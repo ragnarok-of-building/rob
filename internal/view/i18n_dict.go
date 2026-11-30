@@ -5,6 +5,28 @@ package view
 // TestTemplatesTranslated checks that every {{t "…"}} in the templates is
 // here.
 var dict = map[string][2]string{
+	// ---- Melhores BAs ----
+	"Melhores BAs":   {"Best random options", "Mejores opciones aleatorias"},
+	"Dano por uso":   {"Damage per use", "Daño por uso"},
+	"Peça":           {"Piece", "Pieza"},
+	"ver menos":      {"show less", "ver menos"},
+	"Posição %d":     {"Position %d", "Posición %d"},
+	"ver todas (%d)": {"show all (%d)", "ver todas (%d)"},
+	"%s%% restante":  {"%s%% left", "%s%% restante"},
+	"Manter as BAs atuais nas outras posições":                    {"Keep the current options in the other positions", "Mantener las opciones actuales en las otras posiciones"},
+	"Melhores combinações de 2":                                   {"Best pairs", "Mejores combinaciones de 2"},
+	"Por posição (cada uma sozinha)":                              {"By position (each alone)", "Por posición (cada una sola)"},
+	"Nenhum par de BAs melhora mais que a melhor BA sozinha.":     {"No pair of options beats the best option alone.", "Ningún par de opciones supera a la mejor opción sola."},
+	"Este item tem só uma posição de bônus aleatório.":            {"This item has a single random option position.", "Este objeto tiene una sola posición de opción aleatoria."},
+	"Nenhuma BA desta posição melhora.":                           {"No option of this position helps.", "Ninguna opción de esta posición mejora."},
+	"BAs aplicadas: ":                                             {"Options applied: ", "Opciones aplicadas: "},
+	"As faixas dos bônus aleatórios deste item não são conhecidas.": {"This item's random option ranges are not known.", "Los rangos de las opciones aleatorias de este objeto no se conocen."},
+	"As faixas dos bônus aleatórios de %s não são conhecidas.":      {"The random option ranges of %s are not known.", "Los rangos de las opciones aleatorias de %s no se conocen."},
+	"Nenhum item equipado tem bônus aleatórios com faixa conhecida.": {"No equipped item has random options with known ranges.", "Ningún objeto equipado tiene opciones aleatorias con rango conocido."},
+	"Cada BA no valor máximo; uma BA não se repete no item. %d combinações testadas.": {
+		"Each option at its highest value; an option does not repeat on the item. %d combinations tested.",
+		"Cada opción en su valor máximo; una opción no se repite en el objeto. %d combinaciones probadas."},
+	"Tempo esgotado: nem tudo foi testado.": {"Time ran out: not everything was tested.", "Tiempo agotado: no se probó todo."},
 	// ---- Sobre ----
 	"Sobre":  {"About", "Acerca de"},
 	"versão": {"version", "versión"},

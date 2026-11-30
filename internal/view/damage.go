@@ -39,6 +39,10 @@ type damageView struct {
 	// the weapon's element (empty when the skill has its own element or
 	// there is no target).
 	Converters []Converter
+	// The target and attack Dmg was computed with, for the build view's
+	// converters (the optimizer does not need them).
+	mon *gamedata.Monster
+	atk calc.Attack
 }
 
 // Converter is one attack element against the target: the element table's
@@ -217,7 +221,7 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 		v.TargetInfo = append(v.TargetInfo, bonusLine{"Dano recebido", itoa(m.DamageTaken) + "%"})
 	}
 	v.Dmg = calc.Damage(b, r, c, m, atk)
-	v.Converters = converters(b, r, c, m, atk, l)
+	v.mon, v.atk = m, atk
 	v.ElementName = tr(l, elementPT[v.Dmg.Element])
 	v.Timing = calc.AttackTiming(r, c, b.Atk.Skill, b.Atk.Level)
 	return v

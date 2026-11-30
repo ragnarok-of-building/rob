@@ -77,6 +77,7 @@ type App struct {
 	wMenu, wBasic, wStatus, wEquip, wSkills, wBonus, wDamage, wBuffs, wOptimize *Window
 	wSaved, wShare, wHelp, wSlot, wRdmg, wItems, wCompare, wTraits, wSets       *Window
 	wSettings, wAbout                                                           *Window // tabs of the single window
+	wBA                                                                         *Window
 
 	menu   menuState
 	basic  basicState
@@ -99,6 +100,7 @@ type App struct {
 	items  itemsState
 	shell  shellState
 	about  aboutState
+	ba     baState
 
 	showReplayDamage bool // a replay with damage was just imported: open its window
 }
@@ -197,6 +199,8 @@ func (a *App) makeWindows() {
 	a.wTraits.Body = a.traitsBody
 	a.wSets = d.Add(&Window{ID: "win-sets", Title: "Comparar conjuntos", Hotkey: "G", Col: 2, Float: true, Width: 960, NoShowAll: true})
 	a.wSets.Body = a.setsBody
+	a.wBA = d.Add(&Window{ID: "win-ba", Title: "Melhores BAs", Col: 2, Float: true, Width: 720, NoShowAll: true})
+	a.wBA.Body = a.baBody
 	a.wBonus.Body = a.bonusBody
 	a.wDamage.Body = a.damageBody
 	a.wEquip.Body = a.equipBody
@@ -456,6 +460,7 @@ func (a *App) updateTitles() {
 	a.wCompare.Title = a.T("Comparar itens")
 	a.wTraits.Title = a.T("Comparar talentos")
 	a.wSets.Title = a.T("Comparar conjuntos")
+	a.wBA.Title = a.T("Melhores BAs")
 	SearchHint = a.T("Buscar…")
 	a.wSlot.Title = a.slotTitle()
 }
