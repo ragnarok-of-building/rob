@@ -51,12 +51,18 @@ bonus2 bSkillAtk,"KN_BOWLINGBASH",15;
 bonus3 bAddEle,Ele_Fire,BF_WEAPON,5;
 bonus2 bAddRace,RC_DemiHuman,2;
 bonus2 bHPDrainRate,10+getrefine(),3;
-bonus2 bSubRace,getskill(1),5;`, Context{Refine: 4})
+bonus2 bSubRace,getskill(1),5;
+.@r = getrefine();
+bonus4 bAutoSpellOnSkill,"LK_JOINTBEAT","LK_SPIRALPIERCE",max(getskilllv("LK_SPIRALPIERCE"),1),50+.@r*5;
+bonus3 bAutoSpell,"MG_FIREBOLT",.@r,20;`, Context{Refine: 4, Skills: map[string]int{}})
 	want := map[string]int{
 		"bAddRace RC_DemiHuman":      10, // 4*2 + 2, accumulated
 		"bSkillAtk KN_BOWLINGBASH":   15,
 		"bAddEle Ele_Fire BF_WEAPON": 5,
 		"bHPDrainRate 14":            3, // numeric argument expressions are evaluated
+		// calls and variables as arguments too (rAthena's autocasts at the learned level)
+		"bAutoSpellOnSkill LK_JOINTBEAT LK_SPIRALPIERCE 1": 70,
+		"bAutoSpell MG_FIREBOLT 4":                         20,
 	}
 	for k, v := range want {
 		if r.Extra[k] != v {
@@ -190,7 +196,7 @@ if (getiteminfo(getequipid(EQI_HAND_R),11) == W_GATLING) { bonus bHit,20; }`
 func TestEvalMemo(t *testing.T) {
 	src := `bonus bStr,getrefine(); if (readparam(bAgi) >= 100) bonus bAtk,10; if (isequipped(1201)) bonus bDex,1;`
 	for _, c := range []struct {
-		ctx            Context
+		ctx           Context
 		str, atk, dex int
 	}{
 		{Context{Refine: 3}, 3, 0, 0},

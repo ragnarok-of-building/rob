@@ -1,6 +1,7 @@
 package clientimport
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -141,5 +142,49 @@ func TestEventScript(t *testing.T) {
 		"Dano físico corpo a corpo +10%.", "Ao derrotar monstros:", "3% de chance de derrubar algo.", "-", "Conjunto", "Dano físico +10%."}, nil)
 	if got != "bonus bShortAtkRate,10;\n" {
 		t.Errorf("event script %q", got)
+	}
+}
+
+// TestDescAutocastAndSkillPairs: the Cajado Vivatus Fides set of Colar
+// Consagrado: Destino, whose lines name two skills at once and cast one
+// skill on using another; and a chance autocast with two triggers.
+func TestDescAutocastAndSkillPairs(t *testing.T) {
+	desc := []string{
+		"--------------------------", "Conjunto", "Cajado Vivatus Fides", "Dano mágico +10%.",
+		"Arma com refino +10 ou mais:",
+		"Ao usar [Talismã da Fênix] autoconjura [Talismã do Jabuti] nv.4.",
+		"Dano de [Talismã da Fênix] e [Talismã do Jabuti] +10%.",
+		"Arma Grau C ou mais:", "Dano de [Talismã da Fênix] e [Talismã do Jabuti] +10% adicional.",
+		"--------------------------", "Conjunto", "Cajado Vivatus Fides",
+		"3% de chance de converter 7% do dano físico causado em HP.", "Arma com refino +10 ou mais:",
+		"Ao usar [Talismã da Fênix], 50% de chance de autoconjurar [Talismã do Jabuti] nv.8.",
+		"--------------------------",
+		"Ao usar [Mammonita] ou [Choque do Carrinho] 20% de chance de autoconjurar [Ferimento Mortal] nv.2.",
+		"Ao usar [Nevasca], 20% chance de autoconjurar [Escudo Mágico] nv.10 em si.",
+	}
+	names := map[string][]int{"cajado vivatus fides": {550064}}
+	skills := map[string]string{"talismã da fênix": "SOA_TALISMAN_OF_RED_PHOENIX", "talismã do jabuti": "SOA_TALISMAN_OF_BLACK_TORTOISE",
+		"mammonita": "MC_MAMMONITE", "choque do carrinho": "WS_CARTTERMINATION", "ferimento mortal": "NPC_CRITICALWOUND",
+		"nevasca": "WZ_STORMGUST", "escudo mágico": "MG_SAFETYWALL"}
+	s, combos, _ := DescScript(491119, desc, names, skills)
+	r := script.Eval(s, script.Context{})
+	want := map[string]int{"bAutoSpellOnSkill MC_MAMMONITE NPC_CRITICALWOUND 2": 200, "bAutoSpellOnSkill WS_CARTTERMINATION NPC_CRITICALWOUND 2": 200}
+	if !maps.Equal(r.Extra, want) {
+		t.Errorf("item: %v, want %v (no cast on the user)", r.Extra, want)
+	}
+	if len(combos) != 2 {
+		t.Fatalf("combos %+v", combos)
+	}
+	// After a proc line, an autocast with a chance is still read.
+	if cr := script.Eval(combos[1].Script, script.Context{SlotRefine: map[string]int{"EQI_HAND_R": 10}}); cr.Extra["bAutoSpellOnSkill SOA_TALISMAN_OF_RED_PHOENIX SOA_TALISMAN_OF_BLACK_TORTOISE 8"] != 500 {
+		t.Errorf("set after a proc line: %v\n%s", cr.Extra, combos[1].Script)
+	}
+	cr := script.Eval(combos[0].Script, script.Context{SlotRefine: map[string]int{"EQI_HAND_R": 12}, SlotGrade: map[string]int{"EQI_HAND_R": 2}})
+	want = map[string]int{
+		"bAutoSpellOnSkill SOA_TALISMAN_OF_RED_PHOENIX SOA_TALISMAN_OF_BLACK_TORTOISE 4": 1000,
+		"bSkillAtk SOA_TALISMAN_OF_RED_PHOENIX":                                          20, "bSkillAtk SOA_TALISMAN_OF_BLACK_TORTOISE": 20,
+	}
+	if !maps.Equal(cr.Extra, want) {
+		t.Errorf("set: %v\nwant %v\n%s", cr.Extra, want, combos[0].Script)
 	}
 }

@@ -607,14 +607,14 @@ func (p *parser) multiBonus(n int) (string, int, bool) {
 			return "", 0, false
 		}
 		t := p.peek()
-		switch t.kind {
-		case 'i', 's':
+		p.pos++
+		// An identifier followed by an operator or a call is an expression
+		// (getskilllv("X"), max(...)), not a constant.
+		expr := t.kind == 'i' && (strings.HasPrefix(t.s, ".@") || p.is("(") || p.is("+") || p.is("*") || p.is("-") || p.is("/"))
+		p.pos--
+		switch {
+		case t.kind == 's' || t.kind == 'i' && !expr:
 			p.pos++
-			// An identifier followed by an operator is an expression, not a constant.
-			if t.kind == 'i' && (p.is("(") || p.is("+") || p.is("*")) {
-				p.skipStatement()
-				return "", 0, false
-			}
 			parts = append(parts, t.s)
 		default:
 			p.bad = false

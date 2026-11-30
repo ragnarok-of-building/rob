@@ -39,6 +39,9 @@ type damageView struct {
 	// the weapon's element (empty when the skill has its own element or
 	// there is no target).
 	Converters []Converter
+	// Autocasts: the skills the gear casts on using this one, already in
+	// Dmg.Expected at their chance.
+	Autocasts []Autocast
 	// The target and attack Dmg was computed with, for the build view's
 	// converters (the optimizer does not need them).
 	mon *gamedata.Monster
@@ -221,6 +224,12 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 		v.TargetInfo = append(v.TargetInfo, bonusLine{"Dano recebido", itoa(m.DamageTaken) + "%"})
 	}
 	v.Dmg = calc.Damage(b, r, c, m, atk)
+	// What the gear casts on using the skill counts in the damage per use.
+	v.Autocasts = autocasts(b, r, c, m, atk.SkillCode, in, l)
+	for i, ac := range v.Autocasts {
+		v.Autocasts[i].On = sk.Name.Get(l)
+		v.Dmg.Expected += ac.Rate * ac.Expected
+	}
 	v.mon, v.atk = m, atk
 	v.ElementName = tr(l, elementPT[v.Dmg.Element])
 	v.Timing = calc.AttackTiming(r, c, b.Atk.Skill, b.Atk.Level)

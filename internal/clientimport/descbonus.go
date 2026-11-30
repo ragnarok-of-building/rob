@@ -111,17 +111,20 @@ func setWithHost(c *gamedata.Catalog, set DescCombo) bool {
 }
 
 var (
-	reColor   = regexp.MustCompile(`\^[0-9a-fA-F]{6}`)
-	reTags    = regexp.MustCompile(`<[^>]+>`)
-	reValue   = regexp.MustCompile(`^(.*?)\s*([+-]\s?\d+(?:[.,]\d+)?)\s*(%|segundos?|s)?\.?$`)
-	reEach    = regexp.MustCompile(`(?i)^a cada (\d+) refinos?(?: d[oa] [^:]+)?:?$`)
-	reRefine  = regexp.MustCompile(`(?i)^refino \+(\d+) ou mais:?$`)
+	reColor  = regexp.MustCompile(`\^[0-9a-fA-F]{6}`)
+	reTags   = regexp.MustCompile(`<[^>]+>`)
+	reValue  = regexp.MustCompile(`^(.*?)\s*([+-]\s?\d+(?:[.,]\d+)?)\s*(%|segundos?|s)?\.?$`)
+	reEach   = regexp.MustCompile(`(?i)^a cada (\d+) refinos?(?: d[oa] [^:]+)?:?$`)
+	reRefine = regexp.MustCompile(`(?i)^refino \+(\d+) ou mais:?$`)
 	// A set's lines on the weapon: "Arma com refino +10 ou mais:", "Arma Grau C ou mais:".
 	reWRefine = regexp.MustCompile(`(?i)^arma com refino \+(\d+) ou mais:?$`)
 	reWGrade  = regexp.MustCompile(`(?i)^arma (?:com )?grau ([A-D]) ou mais:?$`)
 	reBaseLv  = regexp.MustCompile(`(?i)^a cada (\d+) n[ií]veis de base(?: at[eé] o (?:n[ií]vel )?(\d+))?:?$`)
 	reIgnore  = regexp.MustCompile(`(?i)^ignora (\d+)% da (DEF e DEFM|DEFM|DEF)(?: d[aeo]s?)? (.+?)(?: adicional)?\.?$`)
-	reSkill   = regexp.MustCompile(`(?i)^dano (?:de|da habilidade) \[([^\]]+)\]$`)
+	// "Dano de [A]", "Dano de [A] e [B]", "Dano das habilidades [A], [B] e [C]".
+	reSkill = regexp.MustCompile(`(?i)^dano (?:de|da habilidade|das habilidades) (\[[^\]]+\](?:(?:, | e )\[[^\]]+\])*)$`)
+	// "Ao usar [A] (ou [B]), P% de chance de autoconjurar [C] nv.N (no alvo)".
+	reAutoOn  = regexp.MustCompile(`(?i)^ao usar (.+?),?\s*(?:(\d+)% (?:de )?chance de )?autoconjura(?:r)? \[([^\]]+)\] nv\.?\s*(\d+)(.*)$`)
 	reAgainst = regexp.MustCompile(`(?i)^dano (f[ií]sico e m[aá]gico|f[ií]sico|m[aá]gico) contra (.+)$`)
 	reMagEle  = regexp.MustCompile(`(?i)^dano m[aá]gico de propriedade (\S+)$`)
 	reResist  = regexp.MustCompile(`(?i)^resist[eê]ncia a (?:danos de )?(propriedade|ra[cç]a) (.+)$`)
@@ -326,13 +329,15 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 			cur.skip = true
 			continue
 		}
-		// A proc line ("3% de chance de ...") is the set's text, not a piece.
+		// A proc line ("3% de chance de ...") is the set's text, not a piece;
+		// an autocast on a skill is read below.
 		isProc := strings.Contains(low, "chance")
-		if cur.inCombo && comboBody.Len() == 0 && len(cur.combo) > 0 && isProc {
+		isAuto := reAutoOn.MatchString(strings.TrimSuffix(line, "."))
+		if cur.inCombo && comboBody.Len() == 0 && len(cur.combo) > 0 && isProc && !isAuto {
 			skipped++
 			continue
 		}
-		if cur.inCombo && comboBody.Len() == 0 && !cur.skip && !isProc && !reValue.MatchString(strings.TrimSuffix(line, ".")) && !strings.HasPrefix(low, "ignora") {
+		if cur.inCombo && comboBody.Len() == 0 && !cur.skip && !isProc && !isAuto && !reValue.MatchString(strings.TrimSuffix(line, ".")) && !strings.HasPrefix(low, "ignora") {
 			// item names of the set: "[Item]", "Item [1]", "Item A ou"
 			alt := strings.HasSuffix(low, " ou")
 			name := strings.ToLower(reSlots.ReplaceAllString(strings.Trim(strings.TrimSuffix(strings.TrimSuffix(line, " ou"), "."), "[] "), ""))
@@ -402,6 +407,9 @@ func splitSentences(line string) []string {
 // descStatement translates one sentence into a bonus statement.
 func descStatement(sent, mult string, skills map[string]string) (string, bool) {
 	low := strings.ToLower(sent)
+	if st, ok := autoOnSkill(sent, skills); ok {
+		return st, true
+	}
 	if strings.Contains(low, "chance") || strings.Contains(low, "ao atacar") || strings.Contains(low, "ao receber") {
 		return "", false // procs and autocasts
 	}
@@ -476,10 +484,15 @@ func descStatement(sent, mult string, skills map[string]string) (string, bool) {
 		return "", false
 	}
 	if s := reSkill.FindStringSubmatch(phrase); s != nil {
-		if code := skills[strings.ToLower(strings.TrimSpace(s[1]))]; code != "" {
-			return fmt.Sprintf("bonus2 bSkillAtk,\"%s\",%s;", code, val), true
+		var out []string
+		for _, n := range reBracket.FindAllStringSubmatch(s[1], -1) {
+			code := skills[strings.ToLower(strings.TrimSpace(n[1]))]
+			if code == "" {
+				return "", false
+			}
+			out = append(out, fmt.Sprintf("bonus2 bSkillAtk,\"%s\",%s;", code, val))
 		}
-		return "", false
+		return strings.Join(out, " "), true
 	}
 	if s := reMagEle.FindStringSubmatch(phrase); s != nil {
 		if e := descEle[s[1]]; e != "" {
@@ -530,6 +543,38 @@ func descStatement(sent, mult string, skills map[string]string) (string, bool) {
 		return strings.TrimSpace(b.String()), true
 	}
 	return "", false
+}
+
+// autoOnSkill translates "Ao usar [A] (ou [B]) autoconjura [C] nv.N" and
+// "Ao usar [A], P% de chance de autoconjurar [C] nv.N" into rAthena's
+// bAutoSpellOnSkill (rate in tenths of a %, 1000 when no chance is given).
+// One cast on the user ("em si") is left out: it does no damage.
+func autoOnSkill(sent string, skills map[string]string) (string, bool) {
+	m := reAutoOn.FindStringSubmatch(sent)
+	if m == nil || strings.Contains(strings.ToLower(m[5]), "em si") {
+		return "", false
+	}
+	cast := skills[strings.ToLower(strings.TrimSpace(m[3]))]
+	if cast == "" {
+		return "", false
+	}
+	rate := 1000
+	if m[2] != "" {
+		p, _ := strconv.Atoi(m[2])
+		rate = p * 10
+	}
+	var out []string
+	for _, n := range reBracket.FindAllStringSubmatch(m[1], -1) {
+		on := skills[strings.ToLower(strings.TrimSpace(n[1]))]
+		if on == "" {
+			return "", false
+		}
+		out = append(out, fmt.Sprintf("bonus4 bAutoSpellOnSkill,\"%s\",\"%s\",%s,%d;", on, cast, m[4], rate))
+	}
+	if out == nil {
+		return "", false
+	}
+	return strings.Join(out, " "), true
 }
 
 // descTargets reads "todas as raças", "a raça Bruto", "raças Amorfo e
