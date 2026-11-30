@@ -565,7 +565,10 @@ func (a *App) statusBody(gtx C) D {
 	}
 	kids := []layout.Widget{
 		RowTop(28,
-			statTable(r.Stats, statNames, &s.plus, &s.minus, &s.stat, 1, maxStat, func(b *calc.Build, i, v int) { b.Stats[i] = v }, true, &s.statTip, false),
+			Col(8,
+				statTable(r.Stats, statNames, &s.plus, &s.minus, &s.stat, 1, maxStat, func(b *calc.Build, i, v int) { b.Stats[i] = v }, true, &s.statTip, false),
+				a.statsPrompt(r.Points),
+			),
 			Col(2, derived([][2]string{
 				{"ATQ", fmt.Sprintf("%d + %d", r.StatusATK, r.EquipATK)},
 				{"ATQM", fmt.Sprintf("%d + %d", r.MATKMin, r.EquipMATK)},

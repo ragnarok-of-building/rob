@@ -11,8 +11,8 @@ import (
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
-	"gioui.org/widget"
 	"gioui.org/op"
+	"gioui.org/widget"
 
 	"ragnarok-of-building/internal/calc"
 	"ragnarok-of-building/internal/sprite"
@@ -77,7 +77,7 @@ type App struct {
 	wMenu, wBasic, wStatus, wEquip, wSkills, wBonus, wDamage, wBuffs, wOptimize *Window
 	wSaved, wShare, wHelp, wSlot, wRdmg, wItems, wCompare, wTraits, wSets       *Window
 	wSettings, wAbout                                                           *Window // tabs of the single window
-	wBA                                                                         *Window
+	wBA, wStats                                                                 *Window
 
 	menu   menuState
 	basic  basicState
@@ -101,6 +101,7 @@ type App struct {
 	shell  shellState
 	about  aboutState
 	ba     baState
+	stats  statsState
 
 	showReplayDamage bool // a replay with damage was just imported: open its window
 }
@@ -201,6 +202,8 @@ func (a *App) makeWindows() {
 	a.wSets.Body = a.setsBody
 	a.wBA = d.Add(&Window{ID: "win-ba", Title: "Melhores BAs", Col: 2, Float: true, Width: 720, NoShowAll: true})
 	a.wBA.Body = a.baBody
+	a.wStats = d.Add(&Window{ID: "win-stats", Title: "Otimizar atributos", Col: 2, Float: true, Width: 860, NoShowAll: true})
+	a.wStats.Body = a.statsBody
 	a.wBonus.Body = a.bonusBody
 	a.wDamage.Body = a.damageBody
 	a.wEquip.Body = a.equipBody
@@ -461,6 +464,7 @@ func (a *App) updateTitles() {
 	a.wTraits.Title = a.T("Comparar talentos")
 	a.wSets.Title = a.T("Comparar conjuntos")
 	a.wBA.Title = a.T("Melhores BAs")
+	a.wStats.Title = a.T("Otimizar atributos")
 	SearchHint = a.T("Buscar…")
 	a.wSlot.Title = a.slotTitle()
 }
