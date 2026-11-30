@@ -7,8 +7,11 @@
 package script
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -124,7 +127,11 @@ type Result struct {
 
 // Eval runs a script and returns its bonuses.
 func Eval(src string, ctx Context) Result {
-	p := &parser{toks: lex(src), ctx: ctx, vars: map[string]int{}, res: Result{Bonus: map[string]int{}, Extra: map[string]int{}}}
+	m := memoOf(src)
+	if r, ok := m.find(&ctx); ok {
+		return r.clone()
+	}
+	p := &parser{toks: lexCached(src), ctx: ctx, vars: map[string]int{}, res: Result{Bonus: map[string]int{}, Extra: map[string]int{}}}
 	for !p.eof() {
 		before := p.pos
 		p.statement(true)
@@ -132,7 +139,132 @@ func Eval(src string, ctx Context) Result {
 			p.pos++
 		}
 	}
+	if !p.noMemo {
+		m.add(p.deps, p.res.clone())
+	}
 	return p.res
+}
+
+// The memo: a script's run depends only on what it read of the Context,
+// so a result is reused for any Context with the same values there. Each
+// script keeps its last memoSize results (the optimizer tries the same few
+// refines and stats over and over).
+const memoSize = 16
+
+// dep is one read of the Context: its kind (see Context.get), key or ID,
+// and what it gave.
+type dep struct {
+	k   byte
+	key string
+	id  int
+	v   int
+	ok  bool
+}
+
+type memoEntry struct {
+	deps []dep
+	res  Result
+}
+
+type memo struct {
+	mu      sync.Mutex
+	entries []memoEntry
+	next    int // the entry replaced when full
+}
+
+var memos sync.Map // script -> *memo
+
+func memoOf(src string) *memo {
+	if m, ok := memos.Load(src); ok {
+		return m.(*memo)
+	}
+	m, _ := memos.LoadOrStore(src, &memo{})
+	return m.(*memo)
+}
+
+func (m *memo) find(c *Context) (Result, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+next:
+	for _, e := range m.entries {
+		for _, d := range e.deps {
+			if v, ok := c.get(d.k, d.key, d.id); v != d.v || ok != d.ok {
+				continue next
+			}
+		}
+		return e.res, true
+	}
+	return Result{}, false
+}
+
+func (m *memo) add(deps []dep, r Result) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.entries) < memoSize {
+		m.entries = append(m.entries, memoEntry{deps, r})
+		return
+	}
+	m.entries[m.next] = memoEntry{deps, r}
+	m.next = (m.next + 1) % memoSize
+}
+
+// get is a value a script reads: k names it (B BaseLv, J JobLv, C Class,
+// b BaseJob, c BaseClass, U Upper, E EAClass, H Host, A ArmorLv, W WeaponLv,
+// P PetIntimacy, R Refine, G Grade, O OptValue; by key: i SlotItem,
+// S Skills, g SlotGrade, r SlotRefine, p Param; by id: e EquipIDs). ok says
+// the value is known (for the maps).
+func (c *Context) get(k byte, key string, id int) (int, bool) {
+	switch k {
+	case 'B':
+		return c.BaseLv, true
+	case 'J':
+		return c.JobLv, true
+	case 'C':
+		return c.Class, true
+	case 'b':
+		return c.BaseJob, true
+	case 'c':
+		return c.BaseClass, true
+	case 'U':
+		return c.Upper, true
+	case 'E':
+		return c.EAClass, true
+	case 'H':
+		return c.Host, true
+	case 'A':
+		return c.ArmorLv, true
+	case 'W':
+		return c.WeaponLv, true
+	case 'P':
+		return c.PetIntimacy, true
+	case 'R':
+		return c.Refine, true
+	case 'G':
+		return c.Grade, true
+	case 'O':
+		return c.OptValue, true
+	case 'i':
+		return c.SlotItem[key], c.SlotItem != nil
+	case 'S':
+		return c.Skills[key], c.Skills != nil
+	case 'g':
+		g, ok := c.SlotGrade[key]
+		return g, ok || c.SlotGrade != nil
+	case 'r':
+		return c.SlotRefine[key], c.SlotRefine != nil
+	case 'p':
+		v, ok := c.Param[key]
+		return v, ok
+	case 'e':
+		return b2i(c.EquipIDs[id]), true
+	}
+	panic("script: unknown Context value " + string(k))
+}
+
+func (r Result) clone() Result {
+	r.Bonus, r.Extra = maps.Clone(r.Bonus), maps.Clone(r.Extra)
+	r.Autobonus = slices.Clone(r.Autobonus)
+	return r
 }
 
 // ---- lexer ----
@@ -141,6 +273,20 @@ type tok struct {
 	kind byte // 'n' number, 'i' identifier, 's' string, 'p' punctuation
 	s    string
 	n    int
+}
+
+// lexed keeps each script's tokens: the catalog's scripts never change and
+// the optimizer evaluates the same ones thousands of times. The parser only
+// reads the tokens, so the slices are shared.
+var lexed sync.Map // string -> []tok
+
+func lexCached(src string) []tok {
+	if t, ok := lexed.Load(src); ok {
+		return t.([]tok)
+	}
+	t := lex(src)
+	lexed.Store(src, t)
+	return t
 }
 
 func lex(src string) []tok {
@@ -214,7 +360,29 @@ type parser struct {
 	vars map[string]int
 	res  Result
 	bad  bool // current expression used something unknown
+	// What the script read of the Context (see get), for the memo; noMemo
+	// when it called ItemInfo, which can't be compared.
+	deps   []dep
+	noMemo bool
 }
+
+// c is the Context for what the memo can't compare (ItemInfo).
+func (p *parser) c() *Context {
+	p.noMemo = true
+	return &p.ctx
+}
+
+// get reads a value of the Context (see Context.get), noting it.
+func (p *parser) get(k byte, key string, id int) (int, bool) {
+	v, ok := p.ctx.get(k, key, id)
+	d := dep{k, key, id, v, ok}
+	if !slices.Contains(p.deps, d) {
+		p.deps = append(p.deps, d)
+	}
+	return v, ok
+}
+
+func (p *parser) val(k byte) int { v, _ := p.get(k, "", 0); return v }
 
 func (p *parser) eof() bool { return p.pos >= len(p.toks) }
 
@@ -609,20 +777,20 @@ func (p *parser) unary() int {
 		case strings.HasPrefix(t.s, ".@"):
 			return p.vars[t.s]
 		case t.s == "BaseLevel":
-			return p.ctx.BaseLv
+			return p.val('B')
 		case t.s == "JobLevel":
-			return p.ctx.JobLv
+			return p.val('J')
 		case t.s == "Class":
-			return p.ctx.Class
+			return p.val('C')
 		case t.s == "BaseJob":
-			return p.ctx.BaseJob
+			return p.val('b')
 		case t.s == "BaseClass":
-			return p.ctx.BaseClass
+			return p.val('c')
 		case t.s == "Upper":
-			return p.ctx.Upper
+			return p.val('U')
 		case t.s == "eaclass":
 			p.rawArgs()
-			return p.ctx.EAClass
+			return p.val('E')
 		case strings.HasPrefix(t.s, "Job_"):
 			if v, ok := jobConsts[t.s]; ok {
 				return v
@@ -658,13 +826,16 @@ func (p *parser) unary() int {
 		case t.s == "getequipid":
 			a := p.rawArgs()
 			if len(a) == 1 && a[0] == "EQI_COMPOUND_ON" {
-				if p.ctx.Host == 0 {
+				h := p.val('H')
+				if h == 0 {
 					p.bad = true
 				}
-				return p.ctx.Host
+				return h
 			}
-			if len(a) == 1 && strings.HasPrefix(a[0], "EQI_") && p.ctx.SlotItem != nil {
-				return p.ctx.SlotItem[a[0]]
+			if len(a) == 1 && strings.HasPrefix(a[0], "EQI_") {
+				if v, ok := p.get('i', a[0], 0); ok {
+					return v
+				}
 			}
 			p.bad = true
 			return 0
@@ -673,26 +844,30 @@ func (p *parser) unary() int {
 			return 0
 		case t.s == "getskilllv":
 			arg, ok := p.strArg()
-			if !ok || p.ctx.Skills == nil {
+			if !ok {
 				p.bad = true
 				return 0
 			}
-			return p.ctx.Skills[arg]
+			v, has := p.get('S', arg, 0)
+			if !has {
+				p.bad = true
+			}
+			return v
 		case t.s == "getequiparmorlv" || t.s == "getequipweaponlv":
 			// No argument: the item the script belongs to; EQI_x: that position.
 			a := p.rawArgs()
 			if len(a) == 0 {
 				if t.s == "getequiparmorlv" {
-					return p.ctx.ArmorLv
+					return p.val('A')
 				}
-				return p.ctx.WeaponLv
+				return p.val('W')
 			}
-			if len(a) == 1 && strings.HasPrefix(a[0], "EQI_") && p.ctx.SlotItem != nil && p.ctx.ItemInfo != nil {
+			if len(a) == 1 && strings.HasPrefix(a[0], "EQI_") && p.c().SlotItem != nil && p.c().ItemInfo != nil {
 				what := "ARMORLEVEL"
 				if t.s == "getequipweaponlv" {
 					what = "WEAPONLEVEL"
 				}
-				if v, ok := p.ctx.ItemInfo(p.ctx.SlotItem[a[0]], what); ok {
+				if v, ok := p.c().ItemInfo(p.c().SlotItem[a[0]], what); ok {
 					return v
 				}
 			}
@@ -711,11 +886,11 @@ func (p *parser) unary() int {
 			if info.s == "11" { // ITEMINFO_VIEW by number
 				info.s, info.kind = "VIEW", 'i'
 			}
-			if !p.accept(")") || info.kind != 'i' || p.ctx.ItemInfo == nil {
+			if !p.accept(")") || info.kind != 'i' || p.c().ItemInfo == nil {
 				p.bad = true
 				return 0
 			}
-			if v, ok := p.ctx.ItemInfo(item, strings.TrimPrefix(info.s, "ITEMINFO_")); ok {
+			if v, ok := p.c().ItemInfo(item, strings.TrimPrefix(info.s, "ITEMINFO_")); ok {
 				return v
 			}
 			p.bad = true
@@ -726,7 +901,7 @@ func (p *parser) unary() int {
 			}
 		case t.s == "getpetinfo":
 			if a := p.rawArgs(); len(a) == 1 && a[0] == "PETINFO_INTIMATE" {
-				return p.ctx.PetIntimacy
+				return p.val('P')
 			}
 			p.bad = true
 			return 0
@@ -736,24 +911,26 @@ func (p *parser) unary() int {
 			}
 		case t.s == "getrefine":
 			p.args()
-			return p.ctx.Refine
+			return p.val('R')
 		case t.s == "getenchantgrade":
 			// getenchantgrade() is the item's own; getenchantgrade(EQI_x) a position's.
 			if a := p.rawArgs(); len(a) == 1 && strings.HasPrefix(a[0], "EQI_") {
-				if g, ok := p.ctx.SlotGrade[a[0]]; ok || p.ctx.SlotGrade != nil {
+				if g, ok := p.get('g', a[0], 0); ok {
 					return g
 				}
 			}
-			return p.ctx.Grade
+			return p.val('G')
 		case t.s == "getequiprefinerycnt":
-			if a := p.rawArgs(); len(a) == 1 && strings.HasPrefix(a[0], "EQI_") && p.ctx.SlotRefine != nil {
-				return p.ctx.SlotRefine[a[0]]
+			if a := p.rawArgs(); len(a) == 1 && strings.HasPrefix(a[0], "EQI_") {
+				if v, ok := p.get('r', a[0], 0); ok {
+					return v
+				}
 			}
 			p.bad = true
 			return 0
 		case t.s == "getrandomoptinfo":
 			if a := p.rawArgs(); len(a) == 1 && a[0] == "ROA_VALUE" {
-				return p.ctx.OptValue
+				return p.val('O')
 			}
 			p.bad = true
 			return 0
@@ -764,7 +941,7 @@ func (p *parser) unary() int {
 		case t.s == "readparam":
 			args := p.rawArgs()
 			if len(args) == 1 {
-				if v, ok := p.ctx.Param[args[0]]; ok {
+				if v, ok := p.get('p', args[0], 0); ok {
 					return v
 				}
 			}
@@ -773,7 +950,7 @@ func (p *parser) unary() int {
 		case t.s == "isequipped":
 			ids := p.args()
 			for _, id := range ids {
-				if !p.ctx.EquipIDs[id] {
+				if v, _ := p.get('e', "", id); v == 0 {
 					return 0
 				}
 			}
@@ -871,7 +1048,7 @@ var known = map[string]bool{
 	"bMasteryAtk": true,
 	// Perícia com Katar Avançada: % on the finished damage with a katar.
 	"bKatarDmgRate": true,
-	"bNoSizeFix":  true, "bCriticalLong": true,
+	"bNoSizeFix":    true, "bCriticalLong": true,
 	"bCritTenths": true, // CRIT in tenths (skill tables write "+12,5")
 	"bAspdFixed":  true, // ASPD potions and quicken skills: × AGI ÷ 200 before the ASPD %
 }

@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"ragnarok-of-building/internal/gamedata"
 )
@@ -265,7 +266,18 @@ func (f *SkillFormula) Pick(i int) *SkillFormula {
 
 func regStates(job string, opts []StateOption) { latamStates[job] = append(latamStates[job], opts...) }
 
-func normName(s string) string { return nonWord.ReplaceAllString(strings.ToLower(s), "") }
+// normName is a name lowercased with only its letters and digits; kept, as
+// every Compute asks for the same few names.
+func normName(s string) string {
+	if v, ok := normNames.Load(s); ok {
+		return v.(string)
+	}
+	n := nonWord.ReplaceAllString(strings.ToLower(s), "")
+	normNames.Store(s, n)
+	return n
+}
+
+var normNames sync.Map // name -> normName
 
 func stateKey(name string) string { return "s_" + normName(name) }
 

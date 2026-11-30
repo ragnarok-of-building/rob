@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"ragnarok-of-building/internal/gamedata"
 	"ragnarok-of-building/internal/script"
@@ -53,8 +54,33 @@ func regClassBuffs(job string, bs []ClassBuff) {
 // own first wins when two classes share a buff). Buffs whose client
 // description has a level table (Skill.Effects) use those LATAM values; the
 // latam-ro-calc ones fill in the rest. Party buffs of the Buffs window are
-// left out (they are there already).
+// left out (they are there already). The list is kept per catalog and job
+// (Compute asks for it on every build); callers only read it.
 func ClassBuffsFor(c *gamedata.Catalog, jobID int) []ClassBuff {
+	return perJob(&classBuffCache, c, jobID, classBuffsFor)
+}
+
+var classBuffCache, classPassiveCache, chainSkillCache, treeSkillCache sync.Map
+
+type jobKey struct {
+	c   *gamedata.Catalog
+	job int
+}
+
+// perJob keeps f's answer per catalog and job: the lists of a job's buffs,
+// passives and skills never change, and Compute asks for them on every
+// build. Callers only read them.
+func perJob[T any](cache *sync.Map, c *gamedata.Catalog, jobID int, f func(*gamedata.Catalog, int) T) T {
+	k := jobKey{c, jobID}
+	if v, ok := cache.Load(k); ok {
+		return v.(T)
+	}
+	v := f(c, jobID)
+	cache.Store(k, v)
+	return v
+}
+
+func classBuffsFor(c *gamedata.Catalog, jobID int) []ClassBuff {
 	var out []ClassBuff
 	seen := map[string]bool{}
 	index := map[string]int{} // skill code -> position in out
@@ -251,6 +277,10 @@ func regClassPassives(job string, ps []ClassPassive) {
 // definition of a skill wins). A passive whose client description has a
 // level table uses it (LATAM values) instead of latam-ro-calc's.
 func classPassivesFor(c *gamedata.Catalog, jobID int) []ClassPassive {
+	return perJob(&classPassiveCache, c, jobID, classPassivesOf)
+}
+
+func classPassivesOf(c *gamedata.Catalog, jobID int) []ClassPassive {
 	var out []ClassPassive
 	index := map[string]int{}
 	chain := c.Chain(jobID)
@@ -356,7 +386,7 @@ func ClassPassiveSkills(c *gamedata.Catalog, jobID int) []string {
 		have[p.Skill] = true
 	}
 	var out []string
-	for _, s := range chainSkills(c, c.Chain(jobID)) {
+	for _, s := range ChainSkills(c, jobID) {
 		if have[s.Code] {
 			out = append(out, s.Code)
 			delete(have, s.Code)
@@ -367,5 +397,7 @@ func ClassPassiveSkills(c *gamedata.Catalog, jobID int) []string {
 
 // ChainSkills are the skills of a job's and its ancestors' trees.
 func ChainSkills(c *gamedata.Catalog, jobID int) []*gamedata.Skill {
-	return chainSkills(c, c.Chain(jobID))
+	return perJob(&chainSkillCache, c, jobID, func(c *gamedata.Catalog, jobID int) []*gamedata.Skill {
+		return chainSkills(c, c.Chain(jobID))
+	})
 }

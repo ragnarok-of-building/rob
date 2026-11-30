@@ -1,0 +1,321 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"gioui.org/layout"
+	"gioui.org/widget"
+
+	"ragnarok-of-building/internal/calc"
+	"ragnarok-of-building/internal/view"
+)
+
+// ---- Otimizar atributos (win-stats) ----
+//
+// The build's stats next to the best distributions of the status points
+// by a goal: only the points left, or all of them again with locks and
+// minimums, keeping the variable cast, ASPD and immunities when asked.
+
+type statsState struct {
+	open    widget.Clickable // the status window's button
+	run     widget.Clickable
+	goal    Select
+	goalVal string
+	mode    [2]widget.Clickable // only the points left, all of them
+	all     bool
+	keep    [3]Checkbox
+	// The kept ones are on unless turned off.
+	noCast, noASPD, noImmune bool
+	lock                     [6]widget.Clickable
+	locked                   [6]bool
+	mins                     [6]NumInput
+	min                      [6]int
+	apply                    [8]widget.Clickable
+
+	res  *view.StatView
+	key  string // build of res, to say when it is stale
+	busy bool
+	seq  int
+	stop context.CancelFunc // the search running
+}
+
+// showStats opens the window: on the points left when there are some,
+// otherwise on all of them.
+func (a *App) showStats() {
+	s := &a.stats
+	a.mu.Lock()
+	r := calc.Compute(a.b, a.V.Catalog())
+	a.mu.Unlock()
+	s.all = r.Points <= 0
+	if !a.wStats.Open {
+		a.Desk.Toggle(a.wStats)
+	}
+	a.Desk.Raise(a.wStats)
+	a.runStats()
+}
+
+// runStats searches in the background; a new search replaces the one
+// running.
+func (a *App) runStats() {
+	s := &a.stats
+	if s.goalVal == "" {
+		s.goalVal = view.GoalDamage
+	}
+	a.mu.Lock()
+	s.seq++
+	seq, b, lang := s.seq, a.b.Clone(), a.Lang
+	o := view.StatOptions{Goal: s.goalVal, All: s.all, KeepCast: !s.noCast, KeepASPD: !s.noASPD, KeepImmune: !s.noImmune,
+		Locked: s.locked, Min: s.min}
+	s.busy = true
+	if s.stop != nil {
+		s.stop()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.stop = cancel
+	a.mu.Unlock()
+	key := view.EncodeBuild(b)
+	go func() {
+		defer cancel()
+		res := a.V.OptimizeStats(ctx, b, o, lang)
+		a.mu.Lock()
+		if seq == s.seq {
+			s.res, s.busy, s.key = &res, false, key
+		}
+		a.mu.Unlock()
+		if a.Invalidate != nil {
+			a.Invalidate()
+		}
+	}()
+}
+
+func (a *App) statsBody(gtx C) D {
+	th, s := a.Th, &a.stats
+	if s.run.Clicked(gtx) {
+		a.runStats()
+	}
+	for i := range s.mode {
+		if s.mode[i].Clicked(gtx) && s.all != (i == 1) {
+			s.all = i == 1
+			a.runStats()
+		}
+	}
+	a.mu.Lock()
+	res, busy, key := s.res, s.busy, s.key
+	a.mu.Unlock()
+	b := a.Build()
+	note := func(t string) layout.Widget { return T(th, t).Sz(SmallText).C(ColMuted).Wrapping().W() }
+
+	goals := make([]Option, len(view.BAGoals))
+	for i, g := range view.BAGoals {
+		goals[i] = Option{g[0], a.T(g[1])}
+	}
+	left := a.T("Só os pontos que sobram")
+	if res != nil && res.Left > 0 {
+		left = fmt.Sprintf(a.T("Só os %d que sobram"), res.Left)
+	}
+	kids := []layout.Widget{
+		note(a.T("Distribui os pontos de atributo contra o alvo e mostra o que cada distribuição ganha e perde. Itens que pedem atributo base (FOR base ≥ 120...) já entram na conta.")),
+		Row(8,
+			T(th, a.T("Objetivo")).W(),
+			func(gtx C) D {
+				d, v, ok := s.goal.Layout(gtx, th, a.Desk, goals, s.goalVal, 150)
+				if ok {
+					s.goalVal = v
+					a.runStats()
+				}
+				return d
+			},
+			func(gtx C) D { return Button{Label: left, Down: !s.all}.Layout(gtx, th, &s.mode[0]) },
+			func(gtx C) D { return Button{Label: a.T("Redistribuir tudo"), Down: s.all}.Layout(gtx, th, &s.mode[1]) },
+			func(gtx C) D {
+				label := a.T("Calcular")
+				if busy {
+					label = a.T("Calculando…")
+				}
+				return Button{Label: label, Disabled: busy, MinWidth: 80}.Layout(gtx, th, &s.run)
+			},
+		),
+	}
+	if s.all {
+		kids = append(kids, a.statsKeep(), a.statsLocks(b))
+	}
+	switch {
+	case res == nil:
+	case res.NoTarget:
+		kids = append(kids, note(a.T("Escolha um alvo na janela de dano (Alt+D) primeiro.")))
+	case res.NoDamage:
+		kids = append(kids, note(a.T("O ataque não causa dano neste alvo: confira a arma, a habilidade e o elemento.")))
+	case res.NoPoints:
+		kids = append(kids, note(a.T("Não sobram pontos de atributo: use Redistribuir tudo.")))
+	case res.TooHigh:
+		kids = append(kids, note(a.T("Os mínimos e cadeados gastam mais pontos do que o nível dá.")))
+	default:
+		n := len(res.Cols)
+		stale := key != view.EncodeBuild(b)
+		for i := range min(n, len(s.apply)) {
+			if i > 0 && s.apply[i].Clicked(gtx) && !stale && !busy {
+				a.SetBuild(a.V.ApplyStats(a.Build(), res.Cols[i].Stats))
+				a.Say(a.T("Atributos aplicados."), false)
+			}
+		}
+		head := fmt.Sprintf("%s · %s: %d · %s", a.T(goalLabel(res.Goal)), a.T("pontos"), res.Budget, fmt.Sprintf(a.T("%d distribuições testadas"), res.Tested))
+		if res.Target != "" {
+			head = a.T("Alvo") + ": " + res.Target + " · " + head
+		}
+		if res.Partial {
+			head += " · " + a.T("parou no limite de tempo")
+		}
+		if !busy && stale {
+			head += " · " + a.T("o build mudou: calcule de novo")
+		}
+		kids = append(kids, T(th, head).Sz(SmallText).C(ColLabel).Wrapping().W())
+		if len(res.Kept) > 0 {
+			kids = append(kids, note(a.T("Mantendo")+": "+strings.Join(res.Kept, " · ")))
+		}
+		if n < 2 {
+			kids = append(kids, note(a.T("Nenhuma distribuição mantém o que foi pedido.")))
+			break
+		}
+		kids = append(kids,
+			func(gtx C) D {
+				return compareGrid(gtx, n, layout.Start, nil, func(gtx C, i int) D { return a.statCol(gtx, res.Cols, i, stale || busy) })
+			},
+			func(gtx C) D {
+				return a.compareTable(gtx, &view.CompareView{Cols: make([]view.CompareCol, n), Rows: res.Rows})
+			},
+		)
+		if res.Cols[n-1].Left > 1 {
+			kids = append(kids, note(fmt.Sprintf(a.T("Sobram %d pontos na melhor porque nenhum atributo dá para subir com eles sem perder mais de 0,1%% (ou o que foi pedido para manter)."), res.Cols[n-1].Left)))
+		}
+	}
+	return Col(6, kids...)(gtx)
+}
+
+// statsKeep are the "keep" checkboxes.
+func (a *App) statsKeep() layout.Widget {
+	th, s := a.Th, &a.stats
+	box := func(i int, on *bool, label string) layout.Widget {
+		return func(gtx C) D {
+			d, toggled := s.keep[i].Layout(gtx, th, !*on, a.T(label))
+			if toggled {
+				*on = !*on
+				a.runStats()
+			}
+			return d
+		}
+	}
+	return Row(14,
+		box(0, &s.noCast, "Não piorar a conjuração variável"),
+		box(1, &s.noASPD, "Não piorar a ASPD"),
+		box(2, &s.noImmune, "Manter as imunidades (tolerância 100%)"),
+	)
+}
+
+// statsLocks are the locks and minimums of each stat.
+func (a *App) statsLocks(b calc.Build) layout.Widget {
+	th, s := a.Th, &a.stats
+	return func(gtx C) D {
+		var cells []layout.Widget
+		for i := range 6 {
+			i := i
+			if s.lock[i].Clicked(gtx) {
+				s.locked[i] = !s.locked[i]
+				// Locked with nothing typed: at the build's value.
+				if s.locked[i] && s.min[i] <= 1 {
+					s.min[i] = b.Stats[i]
+				}
+				a.runStats()
+			}
+			cells = append(cells, func(gtx C) D {
+				// The box is the minimum, or the value the lock holds.
+				label, field := a.T("travar"), a.T("mín.")
+				if s.locked[i] {
+					label, field = a.T("travado"), "="
+				}
+				return Row(4,
+					B(th, a.T(statNames[i])).W(),
+					func(gtx C) D { return Button{Label: label, Down: s.locked[i]}.Layout(gtx, th, &s.lock[i]) },
+					T(th, field).Sz(SmallText).C(ColMuted).W(),
+					func(gtx C) D {
+						d, v, ok := s.mins[i].Layout(gtx, th, max(1, s.min[i]), 34)
+						if ok && v != s.min[i] {
+							s.min[i] = max(1, v)
+							a.runStats()
+						}
+						return d
+					},
+				)(gtx)
+			})
+		}
+		return Box{Bg: ColPanel, Line: ColListBorder, Pad: Inset(4, 6, 4, 6)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return Col(4,
+				T(th, a.T("Travado: o atributo fica no número ao lado. Destravado, o número é o mínimo: a busca não desce dele (ex.: a DES que a classe precisa).")).Sz(SmallText).C(ColMuted).Wrapping().W(),
+				Row(14, cells[:3]...),
+				Row(14, cells[3:]...),
+			)(gtx)
+		})
+	}
+}
+
+// statCol is one distribution: each stat from the build's to the column's.
+func (a *App) statCol(gtx C, cols []view.StatCol, i int, off bool) D {
+	th, c := a.Th, cols[i]
+	cur := cols[0].Stats
+	rows := []layout.Widget{B(th, c.Title).W()}
+	for k, v := range c.Stats {
+		val, diff, col := fmt.Sprint(v), "", ColText
+		if d := v - cur[k]; d != 0 {
+			val = fmt.Sprintf("%d → %d", cur[k], v)
+			diff, col = fmt.Sprintf("%+d", d), ColUp
+			if d < 0 {
+				diff, col = strings.Replace(diff, "-", "−", 1), ColDown
+			}
+		}
+		rows = append(rows, Row(4, Fixed(34, T(th, a.T(statNames[k])).C(ColLabel).W()), Fixed(70, T(th, val).W()), B(th, diff).C(col).W()))
+	}
+	leftCol := ColMuted
+	if i == 0 && c.Left > 0 {
+		leftCol = ColCompare
+	}
+	rows = append(rows, T(th, fmt.Sprintf(a.T("Sobram %d pontos"), c.Left)).Sz(SmallText).C(leftCol).W())
+	if i > 0 {
+		rows = append(rows, func(gtx C) D {
+			return Button{Label: a.T("Aplicar"), Disabled: off}.Layout(gtx, th, &a.stats.apply[min(i, len(a.stats.apply)-1)])
+		})
+	}
+	bg := ColPanel
+	if i == 0 {
+		bg = rgb(0xf6f8fc)
+	}
+	return Box{Bg: bg, Line: ColListBorder, Pad: Inset(4, 5, 4, 5)}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return Col(3, rows...)(gtx)
+	})
+}
+
+// statsPrompt is the status window's way in: the points left, if any, and
+// the button.
+func (a *App) statsPrompt(points int) layout.Widget {
+	th, s := a.Th, &a.stats
+	return func(gtx C) D {
+		if s.open.Clicked(gtx) {
+			a.showStats()
+		}
+		bg, line, text, col := rgb(0xf6f8fc), ColListBorder, a.T("Todos os pontos usados"), ColLabel
+		switch {
+		case points > 0:
+			bg, line, text, col = ColCompareBg, ColCompare, fmt.Sprintf(a.T("%d pontos sobrando"), points), ColCompare
+		case points < 0:
+			text, col = fmt.Sprintf(a.T("%d pontos a mais do que o nível dá"), -points), ColDown
+		}
+		return Box{Bg: bg, Line: line, Pad: Inset(4, 6, 4, 6)}.Layout(gtx, func(gtx C) D {
+			return Col(4,
+				B(th, text).C(col).W(),
+				func(gtx C) D { return Button{Label: a.T("Otimizar atributos")}.Layout(gtx, th, &s.open) },
+			)(gtx)
+		})
+	}
+}
