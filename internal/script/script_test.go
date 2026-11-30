@@ -184,3 +184,28 @@ if (getiteminfo(getequipid(EQI_HAND_R),11) == W_GATLING) { bonus bHit,20; }`
 		}
 	}
 }
+
+// The memo reuses a run only for a Context with the same values the script
+// read: other refines, stats and items run again.
+func TestEvalMemo(t *testing.T) {
+	src := `bonus bStr,getrefine(); if (readparam(bAgi) >= 100) bonus bAtk,10; if (isequipped(1201)) bonus bDex,1;`
+	for _, c := range []struct {
+		ctx            Context
+		str, atk, dex int
+	}{
+		{Context{Refine: 3}, 3, 0, 0},
+		{Context{Refine: 5}, 5, 0, 0},
+		{Context{Refine: 5, Param: map[string]int{"bAgi": 120}}, 5, 10, 0},
+		{Context{Refine: 5, Param: map[string]int{"bAgi": 99}}, 5, 0, 0},
+		{Context{Refine: 5, Param: map[string]int{"bAgi": 120}, EquipIDs: map[int]bool{1201: true}}, 5, 10, 1},
+		{Context{Refine: 3}, 3, 0, 0},
+	} {
+		for range 2 { // the second run comes from the memo
+			r := Eval(src, c.ctx)
+			if r.Bonus["bStr"] != c.str || r.Bonus["bAtk"] != c.atk || r.Bonus["bDex"] != c.dex {
+				t.Errorf("%+v: got %v", c.ctx, r.Bonus)
+			}
+			r.Bonus["bStr"] = 99 // a caller's change stays out of the memo
+		}
+	}
+}

@@ -424,6 +424,10 @@ func Normalize(b *Build, c *gamedata.Catalog) (notes []string) {
 
 // treeSkills maps every skill in a job chain's tabs to its class step index.
 func treeSkills(c *gamedata.Catalog, job int) map[int]int {
+	return perJob(&treeSkillCache, c, job, treeSkillsOf)
+}
+
+func treeSkillsOf(c *gamedata.Catalog, job int) map[int]int {
 	out := map[int]int{}
 	for gi, g := range c.SkillBudgets(job, 0) {
 		for _, id := range g.Jobs {

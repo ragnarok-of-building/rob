@@ -162,14 +162,18 @@ func Damage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a Attac
 	}
 
 	sum := func(name string, args ...string) int {
-		n := 0
+		n, prefix := 0, name+" "
 		for k, v := range r.Extra {
-			parts := strings.Fields(k)
-			if len(parts) < 2 || parts[0] != name {
+			rest, ok := strings.CutPrefix(k, prefix)
+			if !ok {
+				continue
+			}
+			arg, _, _ := strings.Cut(strings.TrimLeft(rest, " "), " ")
+			if arg == "" {
 				continue
 			}
 			for _, want := range args {
-				if strings.EqualFold(strings.Trim(parts[1], `"`), want) {
+				if strings.EqualFold(strings.Trim(arg, `"`), want) {
 					n += v
 					break
 				}
