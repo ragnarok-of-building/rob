@@ -29,6 +29,28 @@ func skillPkt(src, dst uint32, dmg int32) []byte {
 	return p
 }
 
+// startChunks are EfstList chunks for these statuses (val1 0).
+func startChunks(ids ...int) []chunk {
+	var out []chunk
+	for _, id := range ids {
+		d := make([]byte, 28)
+		binary.LittleEndian.PutUint32(d, uint32(id))
+		out = append(out, chunk{data: d})
+	}
+	return out
+}
+
+// countPkt is a 0x0983 status change with its val1.
+func countPkt(efst int, aid uint32, val int32) []byte {
+	p := make([]byte, 29)
+	binary.LittleEndian.PutUint16(p, 0x0983)
+	binary.LittleEndian.PutUint16(p[2:], uint16(efst))
+	binary.LittleEndian.PutUint32(p[4:], aid)
+	p[8] = 1
+	binary.LittleEndian.PutUint32(p[17:], uint32(val))
+	return p
+}
+
 func mobPkt(id uint32) []byte {
 	p := make([]byte, 100)
 	binary.LittleEndian.PutUint16(p, 0x09fe)
@@ -52,9 +74,39 @@ func TestActiveStatuses(t *testing.T) {
 		statusPkt(114, me, false),
 		skillPkt(me, mob, 2000),
 	}
-	got := activeStatuses(me, []int{333, 12}, nil, stream)
+	got, _ := activeStatuses(me, startChunks(333, 12), nil, stream)
 	if want := []int{12, 114}; !slices.Equal(got, want) {
 		t.Errorf("statuses = %v, want %v", got, want)
+	}
+}
+
+// The Mira Focalizada count a hit was dealt with: the client resets it to 0
+// just before the skill's hits (teste limacina.rrf), so they take the count
+// from before; a count started with the recording comes from its chunk.
+func TestAimCountAtHit(t *testing.T) {
+	const me, mob = 7, 9
+	start := startChunks(1345, EfstAimCount)
+	binary.LittleEndian.PutUint32(start[1].data[8:], 10)
+	for _, tc := range []struct {
+		stream [][]byte
+		want   int
+	}{
+		// Started with 10, spent by the first cast: its hits are the biggest.
+		{[][]byte{mobPkt(mob), countPkt(EfstAimCount, me, 0), skillPkt(me, mob, 13000), skillPkt(me, mob, 12000),
+			countPkt(EfstAimCount, me, 1), countPkt(EfstAimCount, me, 2), countPkt(EfstAimCount, me, 0), skillPkt(me, mob, 5000)}, 10},
+		// Counted up to 5 in the recording, then spent.
+		{[][]byte{mobPkt(mob), countPkt(EfstAimCount, me, 0), skillPkt(me, mob, 3000),
+			countPkt(EfstAimCount, me, 4), countPkt(EfstAimCount, me, 5), countPkt(EfstAimCount, me, 0), skillPkt(me, mob, 8000)}, 5},
+	} {
+		got, vals := activeStatuses(me, start, nil, tc.stream)
+		if !slices.Contains(got, EfstAimCount) || vals[EfstAimCount] != tc.want {
+			t.Errorf("statuses %v, count %d; want %d", got, vals[EfstAimCount], tc.want)
+		}
+	}
+	var b calc.Build
+	applyStatuses(&b, &Snapshot{Statuses: []int{1345, EfstAimCount}, StatusVals: map[int]int{EfstAimCount: 10}}, &gamedata.Catalog{})
+	if b.Atk.States[calc.StateKeyOf("Intensive Aim")] != 1 || b.Atk.States[calc.StateKeyOf("_NightWatch_Aiming Count")] != 10 {
+		t.Errorf("states = %v", b.Atk.States)
 	}
 }
 

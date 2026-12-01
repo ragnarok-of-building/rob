@@ -33,6 +33,12 @@ func init() {
 			}
 		}
 	}
+	// Vigília Noturna: with a Gatling it ignores the targets' DEF (bROWiki:
+	// "Metralhadora: Dispara 7 vezes e ignora 100% da DEF dos alvos"). A
+	// replay against Limacina (DEF 225) came out a third low without it.
+	wikiFix("NW_THE_VIGILANTE_AT_NIGHT", func(f *SkillFormula) {
+		f.IgnoreDefIf = func(in FormulaInput) bool { return in.WeaponIs("Gatling") }
+	})
 	// Punho Labareda: the bonus is against Brute and Demon (client, bROWiki);
 	// 2150 a level (2300 with it) + POW x 15.
 	wikiFix("IQ_MASSIVE_F_BLASTER", func(f *SkillFormula) {

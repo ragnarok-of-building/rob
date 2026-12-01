@@ -41,7 +41,37 @@ type SkillDamage struct {
 	Max      int64
 	Min      int64
 	Monsters int // monster types it hit (summary only)
+	// Crits are the packets the game marked critical (type 10 or 13, which
+	// basic attacks carry), CritMax the biggest; NormMin..NormMax is the
+	// range of the others (0 when every packet was critical).
+	Crits            int
+	CritMax          int64
+	NormMin, NormMax int64
 }
+
+// merge adds o's packets to d.
+func (d *SkillDamage) merge(o SkillDamage) {
+	if d.Hits == 0 {
+		d.Min = o.Min
+	}
+	d.Total += o.Total
+	d.Hits += o.Hits
+	d.Max = max(d.Max, o.Max)
+	d.Min = min(d.Min, o.Min)
+	d.Crits += o.Crits
+	d.CritMax = max(d.CritMax, o.CritMax)
+	if o.NormMax > 0 {
+		if d.NormMax == 0 {
+			d.NormMin = o.NormMin
+		}
+		d.NormMin = min(d.NormMin, o.NormMin)
+		d.NormMax = max(d.NormMax, o.NormMax)
+	}
+}
+
+// isCrit: the packet's damage type is a critical (DMG_CRITICAL,
+// DMG_MULTI_HIT_CRITICAL).
+func isCrit(t byte) bool { return t == 10 || t == 13 }
 
 // Packets read (layouts: rrfparser by Adson Leal, MIT):
 //
@@ -120,7 +150,7 @@ func summarizeDamage(aid uint32, self string, initial, stream [][]byte) []*Damag
 		hit  map[uint32]bool // monsters it hit (alive)
 	}
 	chars := map[uint32]*acc{}
-	add := func(src, dst uint32, skill int, dmg int64) {
+	add := func(src, dst uint32, skill int, dmg int64, crit bool) {
 		mob := ents[dst]
 		if mob.kind != objMonster || mob.class == 0 || dmg <= 0 {
 			return
@@ -152,13 +182,16 @@ func summarizeDamage(aid uint32, self string, initial, stream [][]byte) []*Damag
 		k := [2]int{mob.class, skill}
 		sd := a.per[k]
 		if sd == nil {
-			sd = &SkillDamage{Skill: skill, Min: dmg}
+			sd = &SkillDamage{Skill: skill}
 			a.per[k] = sd
 		}
-		sd.Total += dmg
-		sd.Hits++
-		sd.Max = max(sd.Max, dmg)
-		sd.Min = min(sd.Min, dmg)
+		one := SkillDamage{Total: dmg, Hits: 1, Max: dmg, Min: dmg}
+		if crit {
+			one.Crits, one.CritMax = 1, dmg
+		} else {
+			one.NormMin, one.NormMax = dmg, dmg
+		}
+		sd.merge(one)
 	}
 	handle := func(p []byte) {
 		if len(p) < 2 {
@@ -174,15 +207,15 @@ func summarizeDamage(aid uint32, self string, initial, stream [][]byte) []*Damag
 		switch binary.LittleEndian.Uint16(p) {
 		case 0x01de:
 			if len(p) >= 33 {
-				add(u32(p, 4), u32(p, 8), int(binary.LittleEndian.Uint16(p[2:])), int64(int32(u32(p, 24))))
+				add(u32(p, 4), u32(p, 8), int(binary.LittleEndian.Uint16(p[2:])), int64(int32(u32(p, 24))), isCrit(p[32]))
 			}
-		case 0x08c8:
+		case 0x08c8: // ..., damage i32 @22, sp u8 @26, div i16 @27, type u8 @29
 			if len(p) >= 34 {
-				add(u32(p, 2), u32(p, 6), 0, int64(int32(u32(p, 22))))
+				add(u32(p, 2), u32(p, 6), 0, int64(int32(u32(p, 22))), isCrit(p[29]))
 			}
-		case 0x02e1:
+		case 0x02e1: // ..., damage i32 @22, div i16 @26, type u8 @28
 			if len(p) >= 33 {
-				add(u32(p, 2), u32(p, 6), 0, int64(int32(u32(p, 22))))
+				add(u32(p, 2), u32(p, 6), 0, int64(int32(u32(p, 22))), isCrit(p[28]))
 			}
 		case 0x0080:
 			if len(p) >= 7 && p[6] == 1 {
@@ -215,13 +248,10 @@ func summarizeDamage(aid uint32, self string, initial, stream [][]byte) []*Damag
 			a.mobs[k[0]].Skill = append(a.mobs[k[0]].Skill, *sd)
 			t := skills[k[1]]
 			if t == nil {
-				t = &SkillDamage{Skill: k[1], Min: sd.Min}
+				t = &SkillDamage{Skill: k[1]}
 				skills[k[1]] = t
 			}
-			t.Total += sd.Total
-			t.Hits += sd.Hits
-			t.Max = max(t.Max, sd.Max)
-			t.Min = min(t.Min, sd.Min)
+			t.merge(*sd)
 			t.Monsters++
 		}
 		for _, m := range a.mobs {
