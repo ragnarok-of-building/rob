@@ -215,6 +215,9 @@ func (a *App) skillPicker(gtx C, b calc.Build, d view.DamageView) D {
 				name += " " + a.T("Nv.") + " " + strconv.Itoa(lv)
 			}
 		}
+		if w := a.castLine(d); w != nil {
+			return Col(2, B(th, name).W(), w)(gtx)
+		}
 		return B(th, name).Layout(gtx)
 	}
 	return Col(unit.Dp(5), tabRow, grid, current)(gtx)
