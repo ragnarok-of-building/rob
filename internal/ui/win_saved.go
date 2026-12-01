@@ -157,19 +157,13 @@ func (a *App) saveCurrent() { a.saveBuild(true) }
 
 func (a *App) saveBuild(ask bool) {
 	cur := a.currentSaved()
-	save := func(name string) {
-		name = strings.TrimSpace(name)
-		if name == "" {
-			name = a.T("Sem nome")
-		}
-		if len([]rune(name)) > 40 {
-			name = string([]rune(name)[:40])
-		}
+	// write saves the build under id ("" = a new entry).
+	write := func(id, name string) {
 		b := a.Build()
 		v := a.View()
-		e := view.SavedBuild{ID: a.savedID, Name: name, Code: view.EncodeBuild(b), JobID: b.Job, Job: v.JobName,
+		e := view.SavedBuild{ID: id, Name: name, Code: view.EncodeBuild(b), JobID: b.Job, Job: v.JobName,
 			Base: b.BaseLv, JobLv: b.JobLv, At: time.Now().UnixMilli()}
-		if e.ID == "" || cur == nil {
+		if e.ID == "" {
 			e.ID = strconv.FormatInt(time.Now().UnixNano(), 36)
 		}
 		list := a.loadSaved()
@@ -189,6 +183,37 @@ func (a *App) saveBuild(ask bool) {
 		a.savedID = e.ID
 		a.needSave = true
 		a.Say(fmt.Sprintf(a.T(`Build "%s" salvo.`), e.Name), false)
+	}
+	save := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			name = a.T("Sem nome")
+		}
+		if len([]rune(name)) > 40 {
+			name = string([]rune(name)[:40])
+		}
+		id := ""
+		if cur != nil {
+			id = cur.ID
+		}
+		// Another saved build with this name: replace it, or keep both.
+		for _, x := range a.loadSaved() {
+			if x.ID != id && strings.EqualFold(strings.TrimSpace(x.Name), name) {
+				a.ShowModal(&Modal{Title: a.T("Salvar"),
+					Text:    fmt.Sprintf(a.T(`Já existe um build salvo com o nome "%s". Substituir pelo build atual?`), x.Name),
+					Buttons: []string{a.T("Substituir"), a.T("Salvar como novo"), a.T("Cancelar")},
+					OnClose: func(b int, _ string) {
+						switch b {
+						case 0:
+							write(x.ID, name)
+						case 1:
+							write("", name)
+						}
+					}})
+				return
+			}
+		}
+		write(id, name)
 	}
 	if !ask && cur != nil {
 		save(cur.Name)

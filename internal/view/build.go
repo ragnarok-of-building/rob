@@ -38,7 +38,8 @@ var shadowSlots = []slotInfo{
 	{calc.ShAccR, "Brinco Sombrio", "L"}, {calc.ShAccL, "Colar Sombrio", "R"},
 }
 
-// costumeSlots are the Visual tab: each costume holds one enchant stone.
+// costumeSlots are the Visual tab: each costume holds one enchant stone
+// (the garment two: its stone and a "(Dual)" one).
 var costumeSlots = []slotInfo{
 	{calc.CosTop, "Visual Topo", "L"}, {calc.CosMid, "Visual Meio", "R"},
 	{calc.CosLow, "Visual Baixo", "L"}, {calc.CosGarment, "Visual Capa", "R"},
@@ -236,8 +237,12 @@ func (s *Server) buildView(b calc.Build, l string) buildView {
 					n = max(n, min(k+1, 4))
 				}
 				if calc.IsCostume(info.Key) {
-					// One enchant stone, up to the position it sits in.
+					// One enchant stone, up to the position it sits in;
+					// the garment takes a second, its "(Dual)" stone.
 					n = 1
+					if info.Key == calc.CosGarment {
+						n = 2
+					}
 					for i := 3; i > 0; i-- {
 						if e.Cards[i] != 0 {
 							n = i + 1

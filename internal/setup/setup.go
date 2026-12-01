@@ -234,6 +234,9 @@ func BuildCatalog(clientDir, rathenaDir, out string, progress Progress) (*gameda
 		if err := clientimport.PreviewTexts(c, filepath.Join(filepath.Dir(mobs), "item.json")); err != nil {
 			progress("Descrições dos itens futuros não lidas: " + err.Error())
 		}
+		// Again, now that the items have their LATAM names: the stones
+		// that name no position take their stone item's.
+		clientimport.CostumeStones(c)
 		k := calc.DecideLatamKeys(c, clientimport.DescReader(c))
 		progress(fmt.Sprintf("Scripts LATAM: %d itens lidos, %d com bônus corrigidos pela descrição.", n, k))
 	}
