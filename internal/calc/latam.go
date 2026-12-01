@@ -193,6 +193,7 @@ type SkillFormula struct {
 	CritDmg       float64                 // fraction of the crit damage bonus (criDmgPercentage)
 	ForceCrit     bool
 	IgnoreDef     bool
+	IgnoreDefIf   func(FormulaInput) bool // IgnoreDef only when it holds (Vigília Noturna with a Gatling)
 	IgnoreSoftDef bool
 	IgnoreRes     bool
 	HardDefFlat   bool                    // hard DEF is subtracted like soft DEF; no RES (Canhão de Prótons)
@@ -238,6 +239,12 @@ func regJob(job string, f *SkillFormula) {
 }
 
 // Variants lists a formula and its alternatives (nil-safe).
+// ignoresDef reports whether the skill ignores the target's hard DEF (MDEF
+// for magic) with this input.
+func (f *SkillFormula) ignoresDef(in FormulaInput) bool {
+	return f.IgnoreDef || f.IgnoreDefIf != nil && f.IgnoreDefIf(in)
+}
+
 func (f *SkillFormula) Variants() []*SkillFormula {
 	if f == nil {
 		return nil

@@ -39,3 +39,20 @@ func TestInquisitor(t *testing.T) {
 		t.Errorf("Fogueira Espiritual: %v", got)
 	}
 }
+
+// Vigília Noturna ignores DEF with a Gatling only (bROWiki).
+func TestVigilanteGatlingIgnoresDef(t *testing.T) {
+	var f *SkillFormula
+	for _, m := range latamByJob {
+		if x := m["NW_THE_VIGILANTE_AT_NIGHT"]; x != nil {
+			f = x
+		}
+	}
+	if f == nil {
+		t.Fatal("no Vigília Noturna formula")
+	}
+	if !f.ignoresDef(FormulaInput{Weapon: "Gatling"}) || f.ignoresDef(FormulaInput{Weapon: "Shotgun"}) {
+		t.Errorf("Gatling %v, Shotgun %v; want true, false",
+			f.ignoresDef(FormulaInput{Weapon: "Gatling"}), f.ignoresDef(FormulaInput{Weapon: "Shotgun"}))
+	}
+}

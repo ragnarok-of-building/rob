@@ -68,7 +68,7 @@ func magicDamage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a 
 	mdef := float64(m.MDEF)
 	ignore := min(100, sum("bIgnoreMdefRaceRate", "RC_"+m.Race, "RC_All")+sum("bIgnoreMdefClassRate", "Class_"+m.Class, "Class_All"))
 	mdef -= mdef * float64(ignore) / 100
-	if f.IgnoreDef {
+	if f.ignoresDef(a.Input) {
 		mdef = 0
 	}
 	hardMDEF := math.Round((1000+mdef)/(1000+mdef*10)*10000) / 10000

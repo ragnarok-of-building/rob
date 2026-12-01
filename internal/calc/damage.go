@@ -201,7 +201,7 @@ func Damage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a Attac
 	ignoreDef := min(100, sum("bIgnoreDefRaceRate", "RC_"+m.Race, "RC_All")+sum("bIgnoreDefClassRate", "Class_"+m.Class, "Class_All"))
 	def1 := int64(m.DEF) - int64(m.DEF)*int64(ignoreDef)/100
 	def2 := int64(m.SoftDEF()) - int64(m.SoftDEF())*int64(ignoreDef)/100
-	if f != nil && f.IgnoreDef {
+	if f != nil && f.ignoresDef(a.Input) {
 		def1 = 0
 	}
 	if f != nil && f.IgnoreSoftDef {
@@ -361,7 +361,7 @@ func Damage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a Attac
 		if ignoreDef > 0 {
 			ign = fmt.Sprintf(" (ignora %d%%)", ignoreDef)
 		}
-		if f != nil && (f.IgnoreDef || f.IgnoreSoftDef) {
+		if f != nil && (f.ignoresDef(a.Input) || f.IgnoreSoftDef) {
 			ign = " (habilidade ignora DEF)"
 		}
 		if hardFlat {
