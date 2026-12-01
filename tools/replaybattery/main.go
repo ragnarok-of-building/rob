@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"ragnarok-of-building/internal/calc"
 	"ragnarok-of-building/internal/gamedata"
 	"ragnarok-of-building/internal/replay"
 	"ragnarok-of-building/internal/view"
@@ -97,6 +98,20 @@ func main() {
 			continue
 		}
 		fmt.Println("   notas:", notes, "estados:", b.Atk.States, "buffs:", b.Buffs)
+		if s.MaxHP > 0 { // with the worn items' event bonuses on, as in the game
+			x := b.Clone()
+			for _, e := range calc.Compute(b.Clone(), c).ItemEffects {
+				if e.Event {
+					if x.Buffs == nil {
+						x.Buffs = map[string]int{}
+					}
+					x.Buffs[e.Key] = 1
+				}
+			}
+			r := calc.Compute(x, c)
+			fmt.Printf("   HP jogo %d calc %d (×%.4f) · SP jogo %d calc %d (×%.4f)\n",
+				s.MaxHP, r.HP, float64(s.MaxHP)/float64(max(1, r.HP)), s.MaxSP, r.SP, float64(s.MaxSP)/float64(max(1, r.SP)))
+		}
 		fmt.Println("   status:", s.Statuses)
 		for _, d := range s.Damage {
 			if !d.Self {

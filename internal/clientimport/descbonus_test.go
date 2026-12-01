@@ -190,11 +190,11 @@ func TestDescAutocastAndSkillPairs(t *testing.T) {
 }
 
 // TestSnowmanEvent: [Visual] Homem de Neve's event bonus, whose wording
-// EventScript does not read: at base level 227, HP +250 × 113, physical
+// EventScript does not read: at base level 227, HP +250 × 11, physical
 // damage against every race and MATK +2% × 7.
 func TestSnowmanEvent(t *testing.T) {
 	r := script.Eval(eventScripts[400232], script.Context{BaseLv: 227})
-	if r.Bonus["bMaxHP"] != 28250 || r.Bonus["bMatkRate"] != 14 || r.Extra["bAddRace RC_All"] != 14 {
+	if r.Bonus["bMaxHP"] != 2750 || r.Bonus["bMatkRate"] != 14 || r.Extra["bAddRace RC_All"] != 14 {
 		t.Errorf("bonus %v extra %v", r.Bonus, r.Extra)
 	}
 }

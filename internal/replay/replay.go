@@ -32,6 +32,7 @@ const (
 	ctPacketStream   = 1
 	ctReplayData     = 2
 	ctSession        = 3
+	ctCharStatus     = 4 // 2029/2030 HP and MaxHP, 2031/2032 SP and MaxSP
 	ctItems          = 8
 	ctCompanions     = 9 // homunculus, mercenary, pet (53xx), elemental: one field per chunk
 	ctInitialPackets = 14
@@ -59,6 +60,9 @@ type Snapshot struct {
 	BaseLv     int
 	JobLv      int
 	Stats      [6]int      // allocated STR AGI VIT INT DEX LUK (no gear)
+	// MaxHP and MaxSP as the game showed them when recording started
+	// (0 = not in the recording).
+	MaxHP, MaxSP int
 	Traits     map[int]int // allocated POW..CRT (0-5); only those the recording carried
 	Equipped   []Item
 	Inventory  []Item
@@ -127,7 +131,7 @@ func Decode(buf []byte) (s *Snapshot, err error) {
 		return nil, errors.New("replay: truncated container table")
 	}
 	var companions []chunk
-	var session, items, initial, replayData, objects, efst []chunk
+	var session, status, items, initial, replayData, objects, efst []chunk
 	var stream [][]byte
 	for i := 0; i < containerCount; i++ {
 		d := buf[tableOffset+i*descriptorBytes:]
@@ -150,6 +154,8 @@ func Decode(buf []byte) (s *Snapshot, err error) {
 			stream = append(stream, packetStream(body, k1, k2)...)
 		case ctSession:
 			session = generic(body, declared, k1, k2)
+		case ctCharStatus:
+			status = generic(body, declared, k1, k2)
 		case ctItems:
 			items = generic(body, declared, k1, k2)
 		case ctCompanions:
@@ -183,6 +189,7 @@ func Decode(buf []byte) (s *Snapshot, err error) {
 	if s.Job == 0 && s.BaseLv == 0 {
 		return nil, errors.New("replay: no character snapshot in this file")
 	}
+	s.MaxHP, s.MaxSP = u32(status, 2030), u32(status, 2032)
 
 	if id := u32(companions, 5301); id != 0 {
 		s.Pet = &Pet{ID: id, Intimacy: u32(companions, 5308)}
