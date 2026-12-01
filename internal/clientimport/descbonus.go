@@ -47,6 +47,9 @@ func DescBonuses(c *gamedata.Catalog) (scripts, combos int) {
 	for _, id := range ids {
 		it := c.Items[id]
 		it.EventScript = EventScript(it.Desc["pt"], skills)
+		if s, ok := eventScripts[id]; ok {
+			it.EventScript = s
+		}
 		if it.Script != "" {
 			continue
 		}
@@ -364,6 +367,20 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 	}
 	flushCombo()
 	return out.String(), combos, skipped
+}
+
+// eventScripts are event bonuses written in a way EventScript does not read.
+//
+// [Visual] Homem de Neve: "Durante o período do evento, HP Máx. +250 a cada
+// 2 Níveis de Base. Dano físico contra monstros de todas as raças/
+// propriedades +2%, ATQ Mág. +2% a cada 30 Níveis de Base." The physical
+// bonus is against races only: Guerrilheiro 227 replays on the training
+// dummy (no DEF, no RES) hit 8,5% above the calculation without it, ~0,5%
+// with race +14%; with element too it would be 6% over.
+var eventScripts = map[int]string{
+	400232: "bonus bMaxHP,250*(BaseLevel/2);\n" +
+		"bonus2 bAddRace,RC_All,2*(BaseLevel/30);\n" +
+		"bonus bMatkRate,2*(BaseLevel/30);\n",
 }
 
 // EventScript is the script of the description's "[Durante o Evento]" block
