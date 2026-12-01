@@ -47,6 +47,7 @@ type ComboPart struct {
 // BestResult is the ranking.
 type BestResult struct {
 	NoTarget bool
+	NoFixed  bool // GoalFixed: the attack has no fixed cast to close
 	Items    []BestItem
 	Tested   int
 	Partial  bool // stopped by the time limit
@@ -88,6 +89,10 @@ func (v *Views) BestItemsOpts(ctx context.Context, b calc.Build, slot, goal stri
 		b.Equip = map[string]calc.Equip{}
 	}
 	calc.Normalize(&b, c)
+	if goal == GoalFixed && s.noFixedCast(b) {
+		res.NoFixed = true
+		return res
+	}
 	if slot == calc.Shield && calc.ShieldBlocked(b, c) {
 		return res
 	}

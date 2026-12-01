@@ -126,3 +126,38 @@ func TestGainText(t *testing.T) {
 		t.Error("betterColor picks the wrong side")
 	}
 }
+
+// TestComparePieceGains: with two slots in comparison each shows its own
+// damage change, measured again when the build changes (no target: none).
+func TestComparePieceGains(t *testing.T) {
+	h := newHarness(t)
+	a := h.a
+	a.Edit(func(b *calc.Build) {
+		b.Job = 4252
+		if b.Equip == nil {
+			b.Equip = map[string]calc.Equip{}
+		}
+		b.Equip[calc.Weapon] = calc.Equip{Item: 1201, Refine: 9} // Faca
+		b.Target = 1002
+	})
+	h.waitReady()
+	a.openCompare(calc.Weapon)
+	a.editSet(a.V.Swap(a.editBuild(), calc.Weapon, 1202, -1)) // another dagger
+	if a.pieceGains() != nil {
+		t.Error("gains with one slot")
+	}
+	a.openCompare(calc.Shoes)
+	a.editSet(a.V.Swap(a.editBuild(), calc.Shoes, 2402, -1))
+	g := a.pieceGains()
+	if _, ok := g[calc.Weapon]; !ok {
+		t.Fatalf("gains %v", g)
+	}
+	if _, ok := g[calc.Shoes]; !ok {
+		t.Fatalf("gains %v", g)
+	}
+	a.Edit(func(b *calc.Build) { b.Target = 0 })
+	h.waitReady()
+	if g := a.pieceGains(); g != nil {
+		t.Errorf("gains without a target: %v", g)
+	}
+}

@@ -329,3 +329,44 @@ func (v *Views) Overlay(b calc.Build, over map[string]*calc.Equip) calc.Build {
 	calc.Normalize(&nb, v.s.opt.Catalog)
 	return nb
 }
+
+// PieceGain is what one piece of the comparison does to the expected damage
+// on its own (the other comparison slots as the build has them).
+type PieceGain struct {
+	Text     string // "+3,2%"
+	Up, Down bool
+}
+
+// PieceGains measures each slot of the comparison alone against the build:
+// the damage window's attack on its target. Slots the comparison empties
+// as a side effect (a shield a two-handed weapon leaves out) go with every
+// piece. Nil without a target.
+func (v *Views) PieceGains(b calc.Build, over map[string]*calc.Equip, slots []string, l string) map[string]PieceGain {
+	s := v.s
+	if s.opt.Catalog.Monster(b.Target) == nil || len(slots) == 0 {
+		return nil
+	}
+	base := s.optExpected(v.Overlay(b, nil))
+	if base <= 0 {
+		return nil
+	}
+	out := map[string]PieceGain{}
+	for _, slot := range slots {
+		one := map[string]*calc.Equip{}
+		for k, e := range over {
+			if k == slot || e == nil && !slices.Contains(slots, k) {
+				one[k] = e
+			}
+		}
+		if _, ok := one[slot]; !ok {
+			continue
+		}
+		r := s.optExpected(v.Overlay(b, one)) / base
+		g := PieceGain{Text: pctChange(r, l), Up: r > 1.0005, Down: r < 0.9995}
+		if !g.Up && !g.Down {
+			g.Text = "="
+		}
+		out[slot] = g
+	}
+	return out
+}

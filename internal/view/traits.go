@@ -475,6 +475,18 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 		label = "HP máx."
 	case GoalCRate:
 		label = "C.Rate"
+	case GoalASPD:
+		label = "ASPD"
+	case GoalCrit:
+		label = "Crítico"
+	case GoalCritDmg:
+		label = "Dano crítico"
+	case GoalCast:
+		label = "Conjuração variável"
+	case GoalFixed:
+		label = "Conjuração fixa"
+	case GoalAfter:
+		label = "Pós-conjuração"
 	}
 	row := func(lb string, main bool, get func(i int) float64) CompareRow {
 		out := CompareRow{Label: tr(l, lb), Main: main}
@@ -501,6 +513,16 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 		return out
 	}
 	out := []CompareRow{row(label, !statGoal(goal), func(i int) float64 { return goalValue(goal, s.optScore(cols[i].Build, goal)) })}
+	if statGoal(goal) { // in the goal's own units ("0,5 s", "12,3")
+		x0 := s.optScore(cols[0].Build, goal)
+		for i := range cols {
+			x := s.optScore(cols[i].Build, goal)
+			out[0].Values[i] = goalText(goal, x, l)
+			if out[0].Diffs[i] != "" {
+				out[0].Diffs[i] = goalGain(goal, x0, x, l)
+			}
+		}
+	}
 	for _, st := range stats {
 		differs := false
 		for _, r := range rs[1:] {

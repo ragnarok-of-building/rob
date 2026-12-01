@@ -195,7 +195,7 @@ func (v *Views) SearchMonsters(q, l string) []MonsterRow {
 // time, ranked by the goal (it stops itself after a while).
 func (v *Views) Optimize(ctx context.Context, b calc.Build, o OptOptions, l string) OptResult {
 	res := v.s.optimizeWith(ctx, b, o, l)
-	if o.Traits && !res.NoTarget {
+	if o.Traits && !res.NoTarget && !res.NoFixed {
 		if tv := v.CompareTraits(ctx, b, TraitOptions{Goal: o.Goal}, l); len(tv.Cols) > 1 {
 			if best := tv.Cols[len(tv.Cols)-1]; best.Ratio > 1.0005 {
 				res.Traits = &best

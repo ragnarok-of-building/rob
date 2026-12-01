@@ -27,7 +27,7 @@ const (
 
 // OptOptions say what the optimizer tries and what it raises.
 type OptOptions struct {
-	Goal                   string // GoalDamage (default), GoalPhysDef, GoalMagDef, GoalMaxHP, GoalCRate
+	Goal                   string // GoalDamage (default), GoalPhysDef, GoalMagDef or a status-window goal (optgoals.go)
 	Items, Cards, Enchants bool
 	NoMVP                  bool // leave MVP cards out
 	AnyLevel               bool // items above the base level too
@@ -95,6 +95,7 @@ type optGroup struct {
 type optResult struct {
 	Goal     string
 	NoTarget bool
+	NoFixed  bool // GoalFixed: the attack has no fixed cast to close
 	NoItems  bool
 	Base     string
 	Target   string
@@ -188,6 +189,10 @@ func (s *Server) optimizeWith(ctx context.Context, b calc.Build, o OptOptions, l
 		res.NoTarget = true
 		return res
 	}
+	if o.Goal == GoalFixed && s.noFixedCast(b) {
+		res.NoFixed = true
+		return res
+	}
 	if m != nil {
 		res.Target = m.NameIn(l)
 	}
@@ -196,7 +201,7 @@ func (s *Server) optimizeWith(ctx context.Context, b calc.Build, o OptOptions, l
 		res.Attack = sk.Name.Get(l) + " " + tr(l, "Nv.") + " " + strconv.Itoa(b.Atk.Level)
 	}
 	base := s.optScore(b, o.Goal)
-	res.Base = fmtInt(int64(goalValue(o.Goal, base) + 0.5))
+	res.Base = goalText(o.Goal, base, l)
 
 	code := ""
 	if o.Goal == GoalDamage {
