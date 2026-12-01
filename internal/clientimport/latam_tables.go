@@ -60,6 +60,9 @@ func ApplyLatamTables(c *gamedata.Catalog) int {
 				}
 			}
 		}
+		if applyMeasuredBase(j) { // the rows read from the game (latam_measured.go)
+			changed = true
+		}
 		if changed {
 			n++
 		}

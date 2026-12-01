@@ -376,9 +376,11 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 // propriedades +2%, ATQ Mág. +2% a cada 30 Níveis de Base." The physical
 // bonus is against races only: Guerrilheiro 227 replays on the training
 // dummy (no DEF, no RES) hit 8,5% above the calculation without it, ~0,5%
-// with race +14%; with element too it would be 6% over.
+// with race +14%; with element too it would be 6% over. The HP is +250 per
+// 20 base levels, not 2: the same Guerrilheiro 227 has 66.754 HP máx.
+// without the costume and 69.586 with it (+2.750, then the boots' HP +3%).
 var eventScripts = map[int]string{
-	400232: "bonus bMaxHP,250*(BaseLevel/2);\n" +
+	400232: "bonus bMaxHP,250*(BaseLevel/20);\n" +
 		"bonus2 bAddRace,RC_All,2*(BaseLevel/30);\n" +
 		"bonus bMatkRate,2*(BaseLevel/30);\n",
 }
