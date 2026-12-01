@@ -770,6 +770,8 @@ func (a *App) pickList(gtx C) D {
 			msg := a.T("Nenhum item disponível.")
 			if pending {
 				msg = a.T("Buscando…")
+			} else if s.bestOn && s.best != nil && s.best.NoFixed {
+				msg = a.T("Escolha na janela de dano (Alt+D) uma habilidade com conjuração fixa.")
 			} else if s.bestOn && s.best != nil && s.best.NoTarget {
 				msg = a.T("Escolha um monstro na janela de dano (Alt+D) para achar o melhor item.")
 			} else if s.q.Text() != "" {
@@ -1332,18 +1334,28 @@ var bestGoals = [][2]string{
 	{view.GoalMagDef, "pela defesa mágica (HP efetivo)"},
 	{view.GoalMaxHP, "pelo HP máximo"},
 	{view.GoalCRate, "pelo C.Rate"},
+	{view.GoalFixed, "pela conjuração fixa"},
+	{view.GoalCast, "pela conjuração variável"},
+	{view.GoalAfter, "pela pós-conjuração"},
+	{view.GoalASPD, "pela ASPD"},
+	{view.GoalCrit, "pelo crítico"},
+	{view.GoalCritDmg, "pelo dano crítico"},
 }
 
 // goalOptions are the goals of the optimizer and of Comparar talentos.
 func (a *App) goalOptions() []Option {
 	return []Option{{view.GoalDamage, a.T("Dano")}, {view.GoalPhysDef, a.T("Defesa física")}, {view.GoalMagDef, a.T("Defesa mágica")},
-		{view.GoalMaxHP, a.T("HP máx.")}, {view.GoalCRate, a.T("C.Rate")}}
+		{view.GoalMaxHP, a.T("HP máx.")}, {view.GoalCRate, a.T("C.Rate")},
+		{view.GoalFixed, a.T("Fechar conj. fixa")}, {view.GoalCast, a.T("Fechar conj. variável")}, {view.GoalAfter, a.T("Pós-conjuração")},
+		{view.GoalASPD, a.T("ASPD")}, {view.GoalCrit, a.T("Crítico")}, {view.GoalCritDmg, a.T("Dano crítico")}}
 }
 
 // bestGoalOptions are the goals of Melhor item and Melhor carta.
 func (a *App) bestGoalOptions() []Option {
 	return []Option{{view.GoalDamage, a.T("Melhor dano")}, {view.GoalPhysDef, a.T("Melhor defesa física")}, {view.GoalMagDef, a.T("Melhor defesa mágica")},
-		{view.GoalMaxHP, a.T("Melhor HP máx.")}, {view.GoalCRate, a.T("Melhor C.Rate")}}
+		{view.GoalMaxHP, a.T("Melhor HP máx.")}, {view.GoalCRate, a.T("Melhor C.Rate")},
+		{view.GoalFixed, a.T("Melhor conj. fixa")}, {view.GoalCast, a.T("Melhor conj. variável")}, {view.GoalAfter, a.T("Melhor pós-conjuração")},
+		{view.GoalASPD, a.T("Melhor ASPD")}, {view.GoalCrit, a.T("Melhor crítico")}, {view.GoalCritDmg, a.T("Melhor dano crítico")}}
 }
 
 func bestGoalLabel(goal string) string {

@@ -261,6 +261,8 @@ func (a *App) optResult(r view.OptResult) layout.Widget {
 	switch {
 	case r.NoTarget:
 		return note(a.T("Escolha um alvo na janela de dano (Alt+D) primeiro."))
+	case r.NoFixed:
+		return note(a.T("Escolha na janela de dano (Alt+D) uma habilidade com conjuração fixa."))
 	case r.NoItems:
 		return note(a.T("Nada para testar: marque itens, ou equipe itens com slot de carta."))
 	}
@@ -274,12 +276,28 @@ func (a *App) optResult(r view.OptResult) layout.Widget {
 		measure = a.T("HP máx. atual")
 	case view.GoalCRate:
 		measure = a.T("C.Rate atual")
+	case view.GoalFixed:
+		measure = a.T("Conjuração fixa restante")
+	case view.GoalCast:
+		measure = a.T("Conjuração variável")
+	case view.GoalAfter:
+		measure = a.T("Pós-conjuração atual")
+	case view.GoalASPD:
+		measure = a.T("ASPD atual")
+	case view.GoalCrit:
+		measure = a.T("Crítico atual")
+	case view.GoalCritDmg:
+		measure = a.T("Dano crítico atual")
 	}
 	head := []layout.Widget{Row(4, T(th, a.T("Alvo")+":").W(), B(th, r.Target).W())}
 	if r.Goal == view.GoalDamage || r.Goal == "" {
 		head[0] = Row(4, T(th, a.T("Alvo")+":").W(), B(th, r.Target).W(), T(th, "· "+r.Attack).W())
 	}
-	if r.Goal == view.GoalMaxHP || r.Goal == view.GoalCRate { // no target in these
+	switch r.Goal {
+	case view.GoalDamage, "", view.GoalPhysDef, view.GoalMagDef:
+	case view.GoalFixed: // the skill's cast, no target
+		head = []layout.Widget{Row(4, T(th, a.T("Habilidade")+":").W(), B(th, r.Attack).W())}
+	default: // numbers of the status window: no target
 		head = nil
 	}
 	head = append(head, Row(4, T(th, measure+":").W(), B(th, r.Base).W()))

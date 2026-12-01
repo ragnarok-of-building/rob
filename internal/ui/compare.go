@@ -37,6 +37,11 @@ type cmpState struct {
 	seq   int
 	key   string // build + comparison it was computed for
 	view  view.BuildView
+	// Each piece alone: its damage change, measured on the window's
+	// goroutine when the build or the comparison changed (gainsAt).
+	gains   map[string]view.PieceGain
+	gainsAt string
+	ver     int // bumped by every change to the comparison
 	ready bool
 	dirty bool // the build or the comparison changed since
 }
@@ -140,6 +145,7 @@ func (a *App) setCompare(nb calc.Build) {
 
 // markCompare asks for the comparison to be computed again.
 func (a *App) markCompare() {
+	a.ecmp.ver++
 	a.mu.Lock()
 	a.ecmp.dirty = true
 	a.mu.Unlock()
@@ -160,7 +166,7 @@ func (a *App) refreshCompare() {
 		return
 	}
 	cb := a.compareBuild()
-	key := view.EncodeBuild(cb)
+	key := view.EncodeBuild(cb) + "|" + strings.Join(s.open, ",") // the slots too: each piece's gain
 	a.mu.Lock()
 	if key == s.key {
 		a.mu.Unlock()
@@ -301,6 +307,7 @@ func (a *App) compareSlot(gtx C, key string) D {
 		cv = a.View()
 	}
 	sv, _ := a.slotView(cv, key)
+	gain, hasGain := a.pieceGains()[key]
 	cl := clickable(&a.ecmp.pick, key)
 	rm := clickable(&a.ecmp.remove, key)
 	if a.ecmp.at == nil {
@@ -359,6 +366,19 @@ func (a *App) compareSlot(gtx C, key string) D {
 				return Col(1, T(th, itemTitle(sv.Item, sv.Refine, sv.Grade)).Lines(1).W(),
 					T(th, strings.Join(names, " · ")).Sz(SmallText).C(ColCompare).Lines(1).W())(gtx)
 			}),
+			layout.Rigid(func(gtx C) D { // this piece alone: the damage it adds or takes
+				if !hasGain {
+					return D{}
+				}
+				col := ColMuted
+				switch {
+				case gain.Up:
+					col = ColUp
+				case gain.Down:
+					col = ColDown
+				}
+				return Inset(0, 6, 0, 4).Layout(gtx, B(th, gain.Text).C(col).W())
+			}),
 		)
 		st.Pop()
 		pointerCursor(gtx, r.Max)
@@ -382,6 +402,24 @@ func (a *App) compareSlot(gtx C, key string) D {
 	return d
 }
 
+// pieceGains is what each piece of the comparison does to the damage on
+// its own; nil with one slot (that is the Resumo's total). Measured again
+// only when the build or the comparison changed.
+func (a *App) pieceGains() map[string]view.PieceGain {
+	s := &a.ecmp
+	if len(s.open) < 2 {
+		return nil
+	}
+	a.mu.Lock()
+	at := fmt.Sprint(a.rev, " ", s.ver, " ", a.Lang)
+	a.mu.Unlock()
+	if at != s.gainsAt {
+		s.gains = a.V.PieceGains(a.Build(), s.over, s.open, a.Lang)
+		s.gainsAt = at
+	}
+	return s.gains
+}
+
 // compareBarH is the bar's height with its margin below.
 const compareBarH = 32
 
@@ -401,7 +439,13 @@ func (a *App) compareBar(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(B(th, a.compareSummary()).C(ColCompare).W()),
 			layout.Rigid(Gap(8, 0)),
-			layout.Flexed(1, T(th, strings.Join(a.compareSlotNames(a.View()), ", ")).C(ColMuted).Lines(1).W()),
+			layout.Flexed(1, func(gtx C) D {
+				names := strings.Join(a.compareSlotNames(a.View()), ", ")
+				if len(s.open) > 1 && a.Build().Target == 0 {
+					names += " · " + a.T("escolha um alvo (Alt+D) para ver o dano de cada peça")
+				}
+				return T(th, names).C(ColMuted).Lines(1).Layout(gtx)
+			}),
 			layout.Rigid(func(gtx C) D { return Button{Label: a.T("Aplicar"), Bold: true}.Layout(gtx, th, &s.apply) }),
 			layout.Rigid(Gap(4, 0)),
 			layout.Rigid(func(gtx C) D { return Button{Label: a.T("Limpar") + " ×"}.Layout(gtx, th, &s.clear) }),

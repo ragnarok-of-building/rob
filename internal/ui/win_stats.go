@@ -107,9 +107,11 @@ func (a *App) statsBody(gtx C) D {
 	b := a.Build()
 	note := func(t string) layout.Widget { return T(th, t).Sz(SmallText).C(ColMuted).Wrapping().W() }
 
-	goals := make([]Option, len(view.BAGoals))
-	for i, g := range view.BAGoals {
-		goals[i] = Option{g[0], a.T(g[1])}
+	var goals []Option
+	for _, g := range view.BAGoals {
+		if g[0] != view.GoalFixed { // no attribute shortens the fixed cast
+			goals = append(goals, Option{g[0], a.T(g[1])})
+		}
 	}
 	left := a.T("Só os pontos que sobram")
 	if res != nil && res.Left > 0 {

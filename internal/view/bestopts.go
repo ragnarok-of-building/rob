@@ -2,7 +2,6 @@ package view
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"slices"
 	"sort"
@@ -31,6 +30,7 @@ var BAGoals = [][2]string{
 	{GoalDamage, "Dano por uso"}, {GoalDPS, "Dano por segundo"}, {GoalAfter, "Pós-conjuração"},
 	{GoalCast, "Conjuração variável"}, {GoalASPD, "ASPD"}, {GoalMaxHP, "HP máx."},
 	{GoalPhysDef, "Defesa física"}, {GoalMagDef, "Defesa mágica"}, {GoalCRate, "C.RATE"},
+	{GoalFixed, "Conjuração fixa"}, {GoalCrit, "Crítico"}, {GoalCritDmg, "Dano crítico"},
 }
 
 // needsTarget reports a goal measured against the damage window's target.
@@ -39,9 +39,7 @@ func needsTarget(goal string) bool {
 }
 
 // pointGoal: a goal whose gain is a difference of points, not a ratio.
-func pointGoal(goal string) bool {
-	return goal == GoalAfter || goal == GoalCast || goal == GoalASPD || goal == GoalMaxHP || goal == GoalCRate
-}
+func pointGoal(goal string) bool { return statGoal(goal) }
 
 // BARoll is one random option at one position of the item.
 type BARoll struct {
@@ -75,6 +73,7 @@ type BAResult struct {
 	Attack, Target string
 	Base           string // the goal's value now
 	NoTarget       bool   // the goal needs a target and there is none
+	NoFixed        bool   // GoalFixed: the attack has no fixed cast to close
 	NoRanges       bool   // the item's options or their ranges are not known
 	Positions      []BAPosition
 	Combos         []BAPick // the best pairs of two positions
@@ -128,6 +127,10 @@ func (v *Views) BestOpts(ctx context.Context, b calc.Build, slot, goal string, k
 	}
 	if needsTarget(goal) && m == nil {
 		res.NoTarget = true
+		return res
+	}
+	if goal == GoalFixed && s.noFixedCast(b) {
+		res.NoFixed = true
 		return res
 	}
 	spec := c.ItemOpts[e.Item]
@@ -284,7 +287,7 @@ func (v *Views) BestOpts(ctx context.Context, b calc.Build, slot, goal string, k
 		byScore(res.Positions[i].Picks)
 	}
 	// What the goals of time do to the damage per second.
-	if (goal == GoalAfter || goal == GoalCast || goal == GoalASPD) && m != nil {
+	if (goal == GoalAfter || goal == GoalCast || goal == GoalASPD || goal == GoalFixed) && m != nil {
 		dpsBase := s.baScore(with(nil), GoalDPS)
 		fill := func(p *BAPick) {
 			set := map[int][2]int{}
@@ -315,39 +318,26 @@ func (s *Server) baScore(b calc.Build, goal string) float64 {
 		r := calc.Compute(b, c)
 		d := s.damageView(b, r, "pt")
 		return d.Dmg.Expected * d.Timing.PerSec
-	case GoalAfter:
-		return float64(-calc.Compute(b, c).Bonuses["bDelayrate"])
-	case GoalCast:
-		return 100 - calc.Compute(b, c).Cast().VarLeft
-	case GoalASPD:
-		return float64(calc.Compute(b, c).ASPD)
+	}
+	if statGoal(goal) { // the number itself (optgoals.go)
+		return goalValue(goal, s.optScore(b, goal))
 	}
 	return s.optScore(b, goal)
 }
 
-// baValue is the goal's value as text.
+// baValue is the goal's value as text; sc is the number itself for the
+// status-window goals (baScore).
 func baValue(goal string, sc float64, l string) string {
-	switch goal {
-	case GoalAfter:
-		if sc == 0 {
-			return "0%"
-		}
-		return fmt.Sprintf("−%s%%", fmtFloat(sc, 0, l))
-	case GoalCast:
-		return fmt.Sprintf(tr(l, "%s%% restante"), fmtFloat(100-sc, 1, l))
-	case GoalASPD:
-		return strconv.Itoa(int(sc))
+	if d, ok := statGoals[goal]; ok {
+		return d.text(sc, l)
 	}
-	return fmtInt(int64(math.Round(goalValue(goal, sc))))
+	return fmtInt(int64(math.Round(sc)))
 }
 
 // baGain is the change from base to sc as text.
 func baGain(goal string, base, sc float64, l string) string {
-	switch goal {
-	case GoalAfter, GoalCast:
-		return "−" + fmtFloat(sc-base, 1, l) + "%"
-	case GoalASPD, GoalMaxHP, GoalCRate:
-		return "+" + fmtInt(int64(math.Round(sc-base)))
+	if d, ok := statGoals[goal]; ok {
+		return d.gain(sc-base, l)
 	}
 	if base <= 0 {
 		return ""

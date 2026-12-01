@@ -327,6 +327,16 @@ func TestOptimizerStatGoals(t *testing.T) {
 	c.Items[4700] = &gamedata.Item{ID: 4700, Name: gamedata.Text{"pt": "Carta de HP"}, Type: "Card", Locations: []string{"Right_Hand"},
 		Script: "bonus bMaxHP,1500; if (getrefine()>=9) bonus bMaxHP,500;"}
 	c.Items[4701] = &gamedata.Item{ID: 4701, Name: gamedata.Text{"pt": "Carta de Crítico"}, Type: "Card", Locations: []string{"Right_Hand"}, Script: "bonus bCRate,4;"}
+	// The other numbers of the status window, and the attack's fixed cast.
+	card := func(id int, script string) {
+		c.Items[id] = &gamedata.Item{ID: id, Name: gamedata.Text{"pt": "Carta " + script}, Type: "Card", Locations: []string{"Right_Hand"}, Script: script}
+	}
+	card(4702, "bonus bCritical,5;")
+	card(4703, "bonus bCritAtkRate,10;")
+	card(4704, "bonus bAspd,2;")
+	card(4705, "bonus bVariableCastrate,-10;")
+	card(4706, "bonus bFixedCast,-300;")
+	card(4707, "bonus bFixedCast,-2000;") // more than the cast: closes it, no more
 	b.Target = 0
 	first := func(goal string) (string, optOption) {
 		r := s.optimizeWith(context.Background(), b, OptOptions{Goal: goal, Cards: true}, "pt")
@@ -350,6 +360,22 @@ func TestOptimizerStatGoals(t *testing.T) {
 	v := &Views{s: s}
 	if r := v.BestCards(context.Background(), b, calc.Weapon, 0, GoalCRate, "pt"); r.NoTarget || r.Items[0].Item.ID != 4701 || r.Items[0].Gain.Diff != "+4" {
 		t.Errorf("Melhor carta by C.RATE: %+v", r)
+	}
+	for _, w := range []struct {
+		goal, gain string
+		id         int
+	}{{GoalCrit, "+5", 4702}, {GoalCritDmg, "+10%", 4703}, {GoalASPD, "+2", 4704}, {GoalCast, "−9,2%", 4705}} { // −10% of the 92% DEX/INT leave
+		if _, o := first(w.goal); o.Item.ID != w.id || o.Gain != w.gain {
+			t.Errorf("%s: %s %s, want %d %s", w.goal, o.Item.Name, o.Gain, w.id, w.gain)
+		}
+	}
+	if r := s.optimizeWith(context.Background(), b, OptOptions{Goal: GoalFixed, Cards: true}, "pt"); !r.NoFixed {
+		t.Error("fixed cast with a basic attack")
+	}
+	c.Skills[98] = &gamedata.Skill{ID: 98, Code: "X_FIXED", Name: gamedata.Text{"pt": "Fixa"}, MaxLv: 1, Times: &gamedata.SkillTimes{Fixed: []int{1000}}}
+	b.Atk, b.Skills = calc.AttackChoice{Skill: 98, Level: 1}, map[int]int{98: 1}
+	if base, o := first(GoalFixed); base != "1 s" || o.Item.ID != 4707 || o.Gain != "−1 s" {
+		t.Errorf("fixed cast: base %s, %s %s", base, o.Item.Name, o.Gain)
 	}
 	if gainPct("+12.500") != 12500 || gainPct("+12,5%") != 12.5 || gainPct("-3") != -3 {
 		t.Error("gainPct")

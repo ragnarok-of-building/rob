@@ -132,8 +132,8 @@ func (s *Server) stepsOf(ctx context.Context, b calc.Build, slots []string, chan
 	if statGoal(goal) {
 		txt = func(g float64) string { return goalGain(goal, 0, g, l) }
 		least = max(1, optStepMin/100*s.optScore(b, goal))
-		if goal == GoalCRate {
-			least = 1
+		if st := statGoals[goal].step; st > 0 {
+			least = st
 		}
 	}
 	now := gain(e.Refine, e.Grade)

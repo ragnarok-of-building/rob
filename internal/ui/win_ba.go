@@ -170,6 +170,9 @@ func (a *App) baBody(gtx C) D {
 	case res.NoTarget:
 		kids = append(kids, T(th, a.T("Escolha um alvo na janela de dano (Alt+D) primeiro.")).C(ColDown).Wrapping().W())
 		return Col(6, kids...)(gtx)
+	case res.NoFixed:
+		kids = append(kids, T(th, a.T("Escolha na janela de dano (Alt+D) uma habilidade com conjuração fixa.")).C(ColDown).Wrapping().W())
+		return Col(6, kids...)(gtx)
 	case res.NoRanges:
 		kids = append(kids, T(th, a.T("As faixas dos bônus aleatórios deste item não são conhecidas.")).C(ColMuted).Wrapping().W())
 		return Col(6, kids...)(gtx)

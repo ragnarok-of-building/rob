@@ -36,6 +36,10 @@ func (v *Views) BestCardsTraits(ctx context.Context, b calc.Build, slot string, 
 		b.Equip = map[string]calc.Equip{}
 	}
 	calc.Normalize(&b, c)
+	if goal == GoalFixed && s.noFixedCast(b) {
+		res.NoFixed = true
+		return res
+	}
 	host := c.Items[b.Equip[slot].Item]
 	if host == nil || idx < 0 || idx > 3 {
 		return res

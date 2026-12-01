@@ -116,16 +116,9 @@ func (s *Server) goalScore(b calc.Build, r calc.Result, goal string) float64 {
 	case GoalDPS:
 		d := s.damageView(b, r, "pt")
 		return d.Dmg.Expected * d.Timing.PerSec
-	case GoalAfter:
-		return float64(-r.Bonuses["bDelayrate"])
-	case GoalCast:
-		return 100 - r.Cast().VarLeft
-	case GoalASPD:
-		return float64(r.ASPD)
-	case GoalMaxHP:
-		return float64(r.HP)
-	case GoalCRate:
-		return float64(crateBase + r.CRATE)
+	}
+	if statGoal(goal) {
+		return s.statScore(b, r, goal)
 	}
 	return s.optScore(b, goal)
 }
