@@ -12,6 +12,9 @@ import (
 // that pace.
 type Timing struct {
 	CastMs, FixedMs int // variable and fixed cast
+	// The skill's own cast times at its level, before the build's
+	// reductions.
+	BaseCastMs, BaseFixedMs int
 	AfterMs         int // after-cast delay
 	CooldownMs      int
 	MotionMs        int // the attack motion of the build's ASPD
@@ -60,6 +63,7 @@ func AttackTiming(r Result, c *gamedata.Catalog, skillID, lv int) Timing {
 		}
 		return n
 	}
+	t.BaseCastMs, t.BaseFixedMs = cast, fixed
 	ci := r.Cast()
 	t.CastMs = int(math.Round(float64(cast) * ci.VarLeft / 100))
 	t.FixedMs = max(0, int(math.Round(float64(fixed)*(1+float64(ci.FixedRate)/100)))+ci.FixedMs+perSkill("bSkillFixedCast"))

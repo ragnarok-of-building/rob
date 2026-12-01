@@ -196,6 +196,8 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 		atk.SkillRatio = float64(v.Ratio)
 	}
 
+	// The pace needs no target: the Resumo shows the skill's cast either way.
+	v.Timing = calc.AttackTiming(r, c, b.Atk.Skill, b.Atk.Level)
 	if m == nil {
 		return v
 	}
@@ -232,7 +234,6 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 	}
 	v.mon, v.atk = m, atk
 	v.ElementName = tr(l, elementPT[v.Dmg.Element])
-	v.Timing = calc.AttackTiming(r, c, b.Atk.Skill, b.Atk.Level)
 	return v
 }
 

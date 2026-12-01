@@ -1,8 +1,8 @@
-// iconimport takes the item and skill icons from the RO LATAM client's
-// data.grf and writes them where the web page serves them (web/icons):
-// one PNG per distinct picture, named by its contents, and index.json
-// from each item and skill ID to its file. Run it after cmd/import, so
-// the catalog's items are the ones looked up.
+// iconimport takes the item, skill and class icons from the RO LATAM
+// client's data.grf and writes them where the web page serves them
+// (web/icons): one PNG per distinct picture, named by its contents, and
+// index.json from each item, skill and class ID to its file. Run it after
+// cmd/import, so the catalog's items are the ones looked up.
 //
 //	go run ./cmd/iconimport                    # RO_CLIENT from .env, else C:\Gravity\Ragnarok
 //	go run ./cmd/iconimport -client D:\RO -out web/icons
@@ -22,8 +22,12 @@ import (
 	"ragnarok-of-building/internal/icons"
 )
 
-// uiDir is the client's interface folder, where both kinds of icon live.
-const uiDir = `data\texture\유저인터페이스\item\`
+// uiDir is the client's interface folder, where item and skill icons
+// live; jobDir has the party window's class icons (icon_jobs_<id>.bmp).
+const (
+	uiDir  = `data\texture\유저인터페이스\item\`
+	jobDir = `data\texture\유저인터페이스\renewalparty\`
+)
 
 func main() {
 	client := flag.String("client", config.ClientDir(), "RO LATAM client folder (default: RO_CLIENT in .env)")
@@ -46,15 +50,18 @@ func run(grfPath, catalogPath, out string) error {
 	if err != nil {
 		return err
 	}
-	idx := icons.Index{Item: map[int]string{}, Skill: map[int]string{}}
+	idx := icons.Index{Item: map[int]string{}, Skill: map[int]string{}, Job: map[int]string{}}
 	files := map[string][]byte{}
 	byRes := map[string]string{} // resource -> hash ("" = none), read once
 	take := func(res string) string {
+		if !strings.Contains(res, `\`) {
+			res = uiDir + res
+		}
 		if h, ok := byRes[res]; ok {
 			return h
 		}
 		h := ""
-		if b, err := a.Read(uiDir + res + ".bmp"); err == nil {
+		if b, err := a.Read(res + ".bmp"); err == nil {
 			if p, err := icons.ToPNG(b); err == nil {
 				h = icons.Hash(p)
 				files[h] = p
@@ -79,6 +86,11 @@ func run(grfPath, catalogPath, out string) error {
 		}
 		if h := take(strings.ToLower(s.Code)); h != "" {
 			idx.Skill[id] = h
+		}
+	}
+	for id := range cat.Jobs {
+		if h := take(fmt.Sprintf("%sicon_jobs_%d", jobDir, id)); h != "" {
+			idx.Job[id] = h
 		}
 	}
 	return write(out, idx, files)
@@ -115,7 +127,7 @@ func write(out string, idx icons.Index, files map[string][]byte) error {
 	if err := os.WriteFile(filepath.Join(out, icons.IndexFile), b, 0o644); err != nil {
 		return err
 	}
-	fmt.Printf("items %d, skills %d -> %d pictures, %.1f MB, index %d KB in %s\n",
-		len(idx.Item), len(idx.Skill), len(files), float64(total)/1e6, len(b)/1024, out)
+	fmt.Printf("items %d, skills %d, classes %d -> %d pictures, %.1f MB, index %d KB in %s\n",
+		len(idx.Item), len(idx.Skill), len(idx.Job), len(files), float64(total)/1e6, len(b)/1024, out)
 	return nil
 }

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -44,6 +45,32 @@ func (a *App) limitLabel(t calc.Timing) string {
 		return a.T("recarga")
 	}
 	return a.T("Vel.Atq")
+}
+
+// castLine is the selected skill's cast, under its name: the fixed cast at
+// its level and how much of it the build still has to remove (red until
+// none is left), then the variable cast after the build's reductions.
+func (a *App) castLine(d view.DamageView) layout.Widget {
+	t := d.Timing
+	if d.Atk.Skill == 0 || (t.BaseFixedMs <= 0 && t.BaseCastMs <= 0) {
+		return nil
+	}
+	th := a.Th
+	var ws []layout.Widget
+	switch {
+	case t.BaseFixedMs <= 0:
+		ws = append(ws, T(th, a.T("Sem conjuração fixa")).Sz(SmallText).C(ColMuted).W())
+	case t.FixedMs > 0:
+		ws = append(ws, T(th, fmt.Sprintf(a.T("Conj. fixa %s"), a.seconds(t.BaseFixedMs))).Sz(SmallText).C(ColMuted).W(),
+			B(th, fmt.Sprintf(a.T("falta tirar %s"), a.seconds(t.FixedMs))).Sz(SmallText).C(ColDown).W())
+	default:
+		ws = append(ws, T(th, fmt.Sprintf(a.T("Conj. fixa %s"), a.seconds(t.BaseFixedMs))).Sz(SmallText).C(ColMuted).W(),
+			B(th, a.T("zerada")).Sz(SmallText).C(ColUp).W())
+	}
+	if t.BaseCastMs > 0 {
+		ws = append(ws, T(th, "· "+fmt.Sprintf(a.T("variável %s"), a.seconds(t.BaseCastMs)+" → "+a.seconds(t.CastMs))).Sz(SmallText).C(ColMuted).W())
+	}
+	return Row(4, ws...)
 }
 
 // dpsRows are the Resumo's damage per second and the times behind it:

@@ -62,9 +62,10 @@ func TestToPNGManyColours(t *testing.T) {
 
 func TestServed(t *testing.T) {
 	files := map[string]string{
-		IndexFile:     `{"item":{"501":"aa"},"skill":{"5":"bb"}}`,
+		IndexFile:     `{"item":{"501":"aa"},"skill":{"5":"bb"},"job":{"4303":"cc"}}`,
 		File("aa"):    "potion",
 		File("bb"):    "bash",
+		File("cc"):    "soul ascetic",
 		"unused.json": "",
 	}
 	reads := map[string]int{}
@@ -76,12 +77,12 @@ func TestServed(t *testing.T) {
 		return nil, os.ErrNotExist
 	})
 	ctx := context.Background()
-	for rel, want := range map[string]string{"images/items/item/501.png": "potion", "images/skill/5.png": "bash"} {
+	for rel, want := range map[string]string{"images/items/item/501.png": "potion", "images/skill/5.png": "bash", "images/jobs/icon_jobs_4303.png": "soul ascetic"} {
 		if b, err := s.Get(ctx, rel); err != nil || string(b) != want {
 			t.Errorf("%s = %q, %v; want %q", rel, b, err, want)
 		}
 	}
-	for _, rel := range []string{"images/items/item/502.png", "images/skill/501.png", "images/items/collection/501.png", "images/mobs/png/1002.png", "../index.json"} {
+	for _, rel := range []string{"images/items/item/502.png", "images/skill/501.png", "images/items/collection/501.png", "images/mobs/png/1002.png", "images/jobs/icon_jobs_4304.png", "../index.json"} {
 		if _, err := s.Get(ctx, rel); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s: err %v, want not found", rel, err)
 		}
