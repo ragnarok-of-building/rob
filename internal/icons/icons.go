@@ -1,4 +1,4 @@
-// Package icons holds the item and skill icons taken from the game
+// Package icons holds the item, skill and class icons taken from the game
 // client's data.grf (cmd/iconimport) and serves them to the window.
 //
 // The icons ship with the web page as PNG files named by their contents
@@ -27,10 +27,11 @@ import (
 // IndexFile is the index's name in the icons folder.
 const IndexFile = "index.json"
 
-// Index maps item and skill IDs to icon files (File names them).
+// Index maps item, skill and class IDs to icon files (File names them).
 type Index struct {
 	Item  map[int]string `json:"item"`
 	Skill map[int]string `json:"skill"`
+	Job   map[int]string `json:"job,omitempty"`
 }
 
 // File is the name of the icon whose contents hash to h.
@@ -95,8 +96,9 @@ func ToPNG(b []byte) ([]byte, error) {
 // the artists' tools left near it.
 func isKey(c color.NRGBA) bool { return c.R >= 0xF8 && c.G <= 0x08 && c.B >= 0xF8 }
 
-// iconPath: the paths the window asks for (view.ItemIcon, view.SkillIcon).
-var iconPath = regexp.MustCompile(`^images/(items/item|skill)/([0-9]{1,9})\.png$`)
+// iconPath: the paths the window asks for (view.ItemIcon, view.SkillIcon,
+// view.JobIcon).
+var iconPath = regexp.MustCompile(`^images/(items/item/|skill/|jobs/icon_jobs_)([0-9]{1,9})\.png$`)
 
 // Served gives the window the client icons: get reads a file of the icons
 // folder (the index, then the icons). The index is read once, the first
@@ -114,9 +116,9 @@ func NewServed(get func(ctx context.Context, name string) ([]byte, error)) *Serv
 	return &Served{get: get}
 }
 
-// Get returns the PNG for an icon path (view.ItemIcon, view.SkillIcon);
-// os.ErrNotExist for pictures the client has none of, and for the kinds
-// not taken from it yet (item art, monsters, classes).
+// Get returns the PNG for an icon path (view.ItemIcon, view.SkillIcon,
+// view.JobIcon); os.ErrNotExist for pictures the client has none of, and
+// for the kinds not taken from it yet (item art, monsters).
 func (s *Served) Get(ctx context.Context, rel string) ([]byte, error) {
 	m := iconPath.FindStringSubmatch(rel)
 	if m == nil {
@@ -128,8 +130,11 @@ func (s *Served) Get(ctx context.Context, rel string) ([]byte, error) {
 	}
 	id, _ := strconv.Atoi(m[2])
 	kind := s.index.Item
-	if m[1] == "skill" {
+	switch m[1] {
+	case "skill/":
 		kind = s.index.Skill
+	case "jobs/icon_jobs_":
+		kind = s.index.Job
 	}
 	h, ok := kind[id]
 	if !ok {

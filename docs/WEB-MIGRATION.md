@@ -187,7 +187,7 @@ Already in place: `internal/grf` reads `data.grf` (`grf.Open`, `Archive.Find`, `
 - [x] **Serve on web.** `view.NewWebIcons(base)`: GET `pageURL(base + rel)` via net/http (fetch), map today's Divine Pride–style paths (`ItemIcon`, `ItemArt`, `SkillIcon`, `JobIcon` in `view/imgcache.go`) to the new files. Wire `a.Icons = ui.NewIcons(...)` in `cmd/web/main.go`.
 - [x] **Licence note.** (README already says the game's data and images are © Gravity.) README/DESENVOLVIMENTO: the icons are game data © Gravity, like the catalog the repo already ships.
 - [ ] **Later: monsters.** Their pictures are sprites (`data\sprite\몬스터\*.spr` + `.act`); draw the first frame of the idle action to PNG. More work, so after items and skills; the UI works without them meanwhile.
-- [ ] **Later: job icons** (`JobIcon`): find their files in the client the same way.
+- [x] **Job icons** (`JobIcon`): the party window's `data\texture\유저인터페이스\renewalparty\icon_jobs_<id>.bmp` (25×25), one per catalog class; `index.json` has a `job` map.
 - [ ] Desktop is discontinued, so its `view.IconCache` (Divine Pride) can be removed once the web uses the client icons.
 
 ### Step 5 — publish (done)
