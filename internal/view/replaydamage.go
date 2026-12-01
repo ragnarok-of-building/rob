@@ -28,12 +28,15 @@ type rdmgChar struct {
 }
 
 type rdmgSkill struct {
-	ID              int // 0 = basic attack
-	Name            string
-	Total, Avg, Max string
-	Hits, Monsters  int
-	Pct             float64 // share of the character's total or of the monster's damage
-	PctS            string
+	ID         int // 0 = basic attack
+	Name       string
+	Total, Avg string
+	// Min and Max: the range of the hits the game did not mark critical;
+	// Crit: the biggest critical ("—" when none).
+	Min, Max, Crit string
+	Hits, Monsters int
+	Pct            float64 // share of the character's total or of the monster's damage
+	PctS           string
 }
 
 type rdmgMob struct {
@@ -60,8 +63,14 @@ func replayDamageView(s *replay.Snapshot, c *gamedata.Catalog, l string) *rdmgVi
 		v.Duration = fmt.Sprintf("%d:%02d", sec/60, sec%60)
 	}
 	skill := func(sd replay.SkillDamage, of int64) rdmgSkill {
-		r := rdmgSkill{ID: sd.Skill, Total: fmtInt(sd.Total), Max: fmtInt(sd.Max), Hits: sd.Hits, Monsters: sd.Monsters,
+		r := rdmgSkill{ID: sd.Skill, Total: fmtInt(sd.Total), Min: "—", Max: "—", Crit: "—", Hits: sd.Hits, Monsters: sd.Monsters,
 			Pct: float64(sd.Total) * 100 / float64(of)}
+		if sd.NormMax > 0 {
+			r.Min, r.Max = fmtInt(sd.NormMin), fmtInt(sd.NormMax)
+		}
+		if sd.Crits > 0 {
+			r.Crit = fmtInt(sd.CritMax)
+		}
 		r.PctS = pct(r.Pct, l)
 		if sd.Hits > 0 {
 			r.Avg = fmtInt(sd.Total / int64(sd.Hits))

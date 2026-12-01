@@ -68,7 +68,14 @@ var efstStates = map[int]struct {
 	1234: {"First Faith Power", 5, ""},               // the three auras
 	1232: {"Judge", 5, ""},
 	1233: {"Third Exor Flame", 5, ""},
+	// Guerrilheiro: Mira Focalizada (ATQ +150, CRÍT +30, Precisão +250);
+	// its focus points are EfstAimCount.
+	1345: {"Intensive Aim", 1, ""},
 }
+
+// EfstAimCount is EFST_INTENSIVE_AIM_COUNT: the Mira Focalizada's focus
+// points (0-10), which the Guerrilheiro's skills spend for more damage.
+const EfstAimCount = 1346
 
 // efstMiracle: Milagre Solar, Lunar e Estelar. The LATAM client calls the
 // status EFST_SKE; it lasts one hour. With Fúria Estelar on every target a
@@ -133,6 +140,14 @@ func applyStatuses(b *calc.Build, s *Snapshot, c *gamedata.Catalog) int {
 			continue
 		}
 		switch id {
+		case EfstAimCount:
+			if v := min(s.StatusVals[id], 10); v > 0 {
+				if b.Atk.States == nil {
+					b.Atk.States = map[string]int{}
+				}
+				b.Atk.States[calc.StateKeyOf("_NightWatch_Aiming Count")] = v
+				n++
+			}
 		case efstAlmighty:
 			if b.Buffs == nil {
 				b.Buffs = map[string]int{}

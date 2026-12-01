@@ -133,22 +133,27 @@ func (a *App) replayBody(gtx C) D {
 		title := fmt.Sprintf("%s · %s · %s · %s %d/%d · %d %s", m.Name, m.Total, m.PctS, a.T("Abates"), m.Kills, m.Count, m.Hits, a.T("golpes"))
 		kids = append(kids, func(gtx C) D { return det.Layout(gtx, th, title, false, a.rdmgTable(m.Skills)) })
 	}
-	kids = append(kids, T(th, a.T("Dano que cada personagem do replay causou em monstros (escolha o personagem no topo). Golpes de habilidades com vários impactos (meteoros) contam um a um. O jogo não marca críticos no replay.")).Sz(SmallText).C(ColMuted).Wrapping().W())
+	kids = append(kids, T(th, a.T("Dano que cada personagem do replay causou em monstros (escolha o personagem no topo). Golpes de habilidades com vários impactos (meteoros) contam um a um. Mínimo e Máximo são dos golpes normais; Crítico, o maior crítico (o jogo marca os críticos dos ataques básicos, não os das habilidades).")).Sz(SmallText).C(ColMuted).Wrapping().W())
 	return Col(6, kids...)(gtx)
 }
 
-// rdmgTable is a skill table with a % bar.
+// rdmgTable is a skill table with a % bar; under each skill, the normal
+// hits' average, minimum and maximum and the biggest critical.
 func (a *App) rdmgTable(skills []view.ReplaySkill) layout.Widget {
 	th := a.Th
 	cols := []struct {
 		w     unit.Dp
 		title string
-	}{{0, "Habilidade"}, {76, "Dano"}, {110, "%"}, {48, "Golpes"}, {64, "Média"}, {64, "Máximo"}}
+	}{{0, "Habilidade"}, {90, "Dano"}, {110, "%"}, {48, "Golpes"}}
 	cell := func(i int, w layout.Widget) layout.FlexChild {
 		if cols[i].w == 0 {
 			return layout.Flexed(1, w)
 		}
 		return layout.Rigid(Fixed(cols[i].w, w))
+	}
+	// stat is one figure of the second line: "Mínimo 16.822".
+	stat := func(label, v string) layout.Widget {
+		return Row(3, T(th, a.T(label)).Sz(SmallText).C(ColLabel).W(), T(th, v).Sz(SmallText).W())
 	}
 	return func(gtx C) D {
 		var hdr []layout.FlexChild
@@ -159,22 +164,28 @@ func (a *App) rdmgTable(skills []view.ReplaySkill) layout.Widget {
 		for _, s := range skills {
 			s := s
 			rows = append(rows, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					cell(0, Row(4, func(gtx C) D {
-						if s.ID == 0 {
-							return D{Size: image.Pt(gtx.Dp(20), gtx.Dp(20))}
-						}
-						return a.Icons.Icon(gtx, view.SkillIcon(s.ID), 20)
-					}, T(th, s.Name).W())),
-					cell(1, T(th, s.Total).W()),
-					cell(2, Row(4, func(gtx C) D { return pctBar(gtx, s.Pct) }, T(th, s.PctS).Sz(SmallText).W())),
-					cell(3, T(th, strconv.Itoa(s.Hits)).W()),
-					cell(4, T(th, s.Avg).W()),
-					cell(5, T(th, s.Max).W()),
-				)
+				return Col(1,
+					func(gtx C) D {
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							cell(0, Row(4, func(gtx C) D {
+								if s.ID == 0 {
+									return D{Size: image.Pt(gtx.Dp(20), gtx.Dp(20))}
+								}
+								return a.Icons.Icon(gtx, view.SkillIcon(s.ID), 20)
+							}, T(th, s.Name).W())),
+							cell(1, T(th, s.Total).W()),
+							cell(2, Row(4, func(gtx C) D { return pctBar(gtx, s.Pct) }, T(th, s.PctS).Sz(SmallText).W())),
+							cell(3, T(th, strconv.Itoa(s.Hits)).W()),
+						)
+					},
+					func(gtx C) D {
+						return Inset(0, 0, 2, 24).Layout(gtx, Row(12,
+							stat("Média", s.Avg), stat("Mínimo", s.Min), stat("Máximo", s.Max), stat("Crítico", s.Crit)))
+					},
+				)(gtx)
 			})
 		}
-		return Col(2, rows...)(gtx)
+		return Col(4, rows...)(gtx)
 	}
 }
 

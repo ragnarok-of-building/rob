@@ -66,6 +66,9 @@ type Snapshot struct {
 	// Client status (EFST) ids up on the character at its biggest hit on a
 	// monster (at the end of the recording when it hit none).
 	Statuses []int
+	// StatusVals: the value of the statuses that carry one (val1), at the
+	// same moment; only those read (EfstAimCount).
+	StatusVals map[int]int
 	// Ammo is the equipped ammunition (0 = none seen): the stack the
 	// recording spends, since the snapshot flags several as worn.
 	Ammo int
@@ -246,13 +249,7 @@ func Decode(buf []byte) (s *Snapshot, err error) {
 	s.Ammo = wornAmmo(s.Inventory, stream)
 	aid := uint32(u32(session, 1010))
 	s.Damage = summarizeDamage(aid, s.Player, first, stream)
-	var start []int
-	for _, c := range efst {
-		if len(c.data) >= 4 {
-			start = append(start, int(binary.LittleEndian.Uint32(c.data)))
-		}
-	}
-	s.Statuses = activeStatuses(aid, start, first, stream)
+	s.Statuses, s.StatusVals = activeStatuses(aid, efst, first, stream)
 	for _, d := range s.Damage {
 		d.DurationMs = u32(replayData, 970)
 		if d.Self {

@@ -98,3 +98,19 @@ func TestEntityName(t *testing.T) {
 		t.Errorf("utf-8 name = %q", got)
 	}
 }
+
+// Basic attacks the game marks critical (type 10) are counted apart: the
+// normal hits' range and the biggest critical (AA.rrf: 16.822~17.914, crit
+// 25.258), per monster and in the character's skills.
+func TestCritHits(t *testing.T) {
+	const me = 100
+	crit := func(dmg int32) []byte { p := basicHit(me, 1, dmg); p[29] = 10; return p }
+	stream := [][]byte{entry(1, objMonster, 21064, ""), entry(2, objMonster, 21064, ""),
+		basicHit(me, 1, 16822), crit(25258), basicHit(me, 2, 17914), crit(25000), basicHit(me, 1, 17000)}
+	s := summarizeDamage(me, "", nil, stream)[0]
+	for _, sd := range []SkillDamage{s.Skills[0], s.Monsters[0].Skill[0]} {
+		if sd.Hits != 5 || sd.Crits != 2 || sd.CritMax != 25258 || sd.NormMin != 16822 || sd.NormMax != 17914 || sd.Min != 16822 || sd.Max != 25258 {
+			t.Errorf("%+v", sd)
+		}
+	}
+}
