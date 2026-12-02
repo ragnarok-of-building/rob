@@ -7,6 +7,7 @@ import (
 
 	"ragnarok-of-building/internal/calc"
 	"ragnarok-of-building/internal/gamedata"
+	"ragnarok-of-building/internal/replay"
 )
 
 // Views is the simulator's window contents, for the interface (internal/ui).
@@ -204,6 +205,10 @@ func (v *Views) Optimize(ctx context.Context, b calc.Build, o OptOptions, l stri
 	}
 	return res
 }
+
+// ReplayNoTraits is ImportReplay's note (before translation) for a 4th
+// class whose recording has no traits.
+const ReplayNoTraits = replay.NoTraitsNote
 
 // ImportReplay reads a .rrf: its build, notes and damage window (nil when
 // the recording has no damage data).
