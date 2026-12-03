@@ -37,3 +37,18 @@ func TestMergeLatamCalc(t *testing.T) {
 		t.Errorf("Poring: %+v", p)
 	}
 }
+
+// Varmunt's Ecosphere: 10% of the damage, 1% on its MVPs, the areas not on
+// LATAM yet included.
+func TestLatamDamageTakenEcosphere(t *testing.T) {
+	for id, want := range map[int]int{
+		21548: 10, 21555: 1, 21579: 1, 21578: 10, // live block
+		21920: 10, 21927: 1, 21935: 1, 21943: 1, 21942: 10, // renewal
+		22140: 10, 22155: 10, // Deep Level 1
+		21547: 0, 21944: 0, 22156: 0, 1002: 0,
+	} {
+		if got := latamDamageTaken(id); got != want {
+			t.Errorf("%d: %d%%, want %d%%", id, got, want)
+		}
+	}
+}
