@@ -108,7 +108,7 @@ func magicDamage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a 
 		mul("Tamanho (mágico)", float64(100+size))
 		mul("Elemento do alvo (mágico)", float64(100+eleMod))
 		mul("Classe do alvo (mágico)", float64(100+class))
-		mul("ATQM %", float64(100+bn["bMatkRate"]))
+		mul("Dano mágico %", float64(100+bn["bMatkRate"]))
 		mul("Habilidade", ratio)
 		mul("Bônus do elemento próprio", float64(100+ownEle))
 		if mres > 0 {

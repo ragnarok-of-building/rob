@@ -286,7 +286,7 @@ func Damage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a Attac
 
 		pct := (w + eq) * int64(bn["bAtkRate"]) / 100
 		if pct != 0 {
-			step("ATQ %", "(arma + equip) × %d%% = %d", bn["bAtkRate"], pct)
+			step("Dano físico %", "(arma + equip) × %d%% = %d", bn["bAtkRate"], pct)
 		}
 
 		w2, eq2 := cardfix(w), cardfix(eq)
