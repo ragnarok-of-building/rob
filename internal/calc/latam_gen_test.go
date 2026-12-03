@@ -98,3 +98,30 @@ func TestMagicPipeline(t *testing.T) {
 		t.Errorf("fire vs water: %d, want 6000", d.Avg)
 	}
 }
+
+// Skills whose rebalance reference has a timing per level ({base,
+// perLevel}) used to miss the 2022 rebalance; bROWiki's LATAM tables: Espada
+// Alada 900%-2.500% (500 + 400/Nv), Nova de Jack Esfera 200/Nv and
+// Fragmentos 400 + 500/Nv (base 100, no SPL, no Mágico Autodidata).
+func TestGeneratedRebalanceTimingObjects(t *testing.T) {
+	c := &gamedata.Catalog{Jobs: map[int]*gamedata.Job{
+		4252: {ID: 4252, Code: "JT_DRAGON_KNIGHT", Parent: -1},
+		4307: {ID: 4307, Code: "JT_HYPER_NOVICE", Parent: -1},
+	}}
+	in := func(lv int) FormulaInput {
+		return FormulaInput{Lv: lv, BaseLv: 100, Catalog: c, States: map[string]int{}, Learned: map[int]int{}}
+	}
+	if f := FormulaFor(c, 4252, "DK_SERVANTWEAPON"); f == nil || f.Ratio(in(1)) != 900 || f.Ratio(in(5)) != 2500 {
+		t.Errorf("Servant Weapon: %v", f)
+	}
+	jfn := FormulaFor(c, 4307, "HN_JACK_FROST_NOVA")
+	if jfn == nil {
+		t.Fatal("Jack Frost Nova: no formula")
+	}
+	for _, v := range jfn.Variants() {
+		want := map[string]float64{"Explosão": 5400, "Inicial": 2000}[v.Variant]
+		if got := v.Ratio(in(10)); got != want {
+			t.Errorf("Jack Frost Nova %s Nv10: %.0f%%, want %.0f%%", v.Variant, got, want)
+		}
+	}
+}

@@ -12,32 +12,22 @@ var _ = math.Floor
 
 func init() {
 	regJob("JT_ABYSS_CHASER", &SkillFormula{
-		Code: "ABC_ABYSS_DAGGER",
-		Name: "Abyss Dagger",
+		Code:       "ABC_ABYSS_DAGGER",
+		Name:       "Abyss Dagger",
+		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_totalPow := float64(in.T(POW))
-			_ = v_totalPow
-			v_baseLevel := float64(float64(in.BaseLv))
-			_ = v_baseLevel
-			return (((v_skillLevel * 350) + (v_totalPow * 5)) * (v_baseLevel / 100))
+			return (((100 + (float64(in.Lv) * 500)) + (in.T(POW) * 5)) * float64(in.BaseLv) / 100)
 		},
 		Hits:    constHits(2),
 		Melee:   meleeAlways,
 		Weapons: []string{"Dagger", "1hSword"},
 	})
 	regJob("JT_ABYSS_CHASER", &SkillFormula{
-		Code: "ABC_UNLUCKY_RUSH",
-		Name: "Unlucky Rush",
+		Code:       "ABC_UNLUCKY_RUSH",
+		Name:       "Unlucky Rush",
+		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_totalPow := float64(in.T(POW))
-			_ = v_totalPow
-			v_baseLevel := float64(float64(in.BaseLv))
-			_ = v_baseLevel
-			return (((100 + (v_skillLevel * 300)) + (v_totalPow * 5)) * (v_baseLevel / 100))
+			return (((100 + (float64(in.Lv) * 300)) + (in.T(POW) * 5)) * float64(in.BaseLv) / 100)
 		},
 		Melee: meleeAlways,
 	})
@@ -534,17 +524,13 @@ func init() {
 		},
 	})
 	regJob("JT_DRAGON_KNIGHT", &SkillFormula{
-		Code: "DK_SERVANTWEAPON",
-		Name: "Servant Weapon",
+		Code:       "DK_SERVANTWEAPON",
+		Name:       "Servant Weapon",
+		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_totalPow := float64(in.T(POW))
-			_ = v_totalPow
-			v_baseLevel := float64(float64(in.BaseLv))
-			_ = v_baseLevel
-			return (((200 + (v_skillLevel * 50)) + (v_totalPow * 5)) * (v_baseLevel / 100))
+			return (((500 + (float64(in.Lv) * 400)) + (in.T(POW) * 5)) * float64(in.BaseLv) / 100)
 		},
+		Hits:     constHits(2),
 		CanCrit:  always,
 		CritDmg:  0.5,
 		CritRate: 1.0,
@@ -939,30 +925,24 @@ func init() {
 		},
 	})
 	regJob("JT_HYPER_NOVICE", &SkillFormula{
-		Code:    "HN_METEOR_STORM_BUSTER",
-		Name:    "Meteor Storm Buster",
-		Variant: "Queda",
+		Code:       "HN_METEOR_STORM_BUSTER",
+		Name:       "Meteor Storm Buster",
+		Rebalanced: true,
+		Variant:    "Queda",
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_sorceryLv := float64(float64(in.LearnName("Self Study Sorcery")))
-			_ = v_sorceryLv
-			return genHyperNovice_withPassiveBonus(in, (((300 + (v_skillLevel * (300 + (v_sorceryLv * 5)))) + (in.T(SPL) * 3)) * (float64(in.BaseLv) / 100)), v_sorceryLv, 1.5, "Angel of Magic")
+			return genRebalance_hyper(in, ((300 + (float64(in.Lv) * (320 + (float64(in.LearnName("Self Study Sorcery")) * 5)))) + (in.T(SPL) * 3)), true, 1.5, 1, 0)
 		},
 		Magic:   true,
 		Element: "Fire",
 		Partial: "damageRepeat",
 	})
 	regJob("JT_HYPER_NOVICE", &SkillFormula{
-		Code:    "HN_METEOR_STORM_BUSTER",
-		Name:    "Meteor Storm Buster",
-		Variant: "Explosão",
+		Code:       "HN_METEOR_STORM_BUSTER",
+		Name:       "Meteor Storm Buster",
+		Rebalanced: true,
+		Variant:    "Explosão",
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_sorceryLv := float64(float64(in.LearnName("Self Study Sorcery")))
-			_ = v_sorceryLv
-			return genHyperNovice_withUltimate(in, (((450 + (v_skillLevel * (150 + (v_sorceryLv * 5)))) + (in.T(SPL) * 3)) * (float64(in.BaseLv) / 100)), 1.5, "Angel of Magic")
+			return genRebalance_hyper(in, ((450 + (float64(in.Lv) * (160 + (float64(in.LearnName("Self Study Sorcery")) * 5)))) + (in.T(SPL) * 3)), true, 1.5, 0, 0)
 		},
 		Magic:   true,
 		Element: "Fire",
@@ -979,14 +959,11 @@ func init() {
 		Element: "Ghost",
 	})
 	regJob("JT_HYPER_NOVICE", &SkillFormula{
-		Code: "HN_JUPITEL_THUNDER_STORM",
-		Name: "Jupitel Thunderstorm",
+		Code:       "HN_JUPITEL_THUNDER_STORM",
+		Name:       "Jupitel Thunderstorm",
+		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_sorceryLv := float64(float64(in.LearnName("Self Study Sorcery")))
-			_ = v_sorceryLv
-			return genHyperNovice_withPassiveBonus(in, (((v_skillLevel * (1800 + (v_sorceryLv * 3))) + (in.T(SPL) * 3)) * (float64(in.BaseLv) / 100)), v_sorceryLv, 1.7, "Angel of Magic")
+			return genRebalance_hyper(in, ((float64(in.Lv) * (1800 + (float64(in.LearnName("Self Study Sorcery")) * 3))) + (in.T(SPL) * 3)), true, 1.7, 1, 0)
 		},
 		Magic:   true,
 		Element: "Wind",
@@ -1005,30 +982,28 @@ func init() {
 		Element: "Earth",
 	})
 	regJob("JT_HYPER_NOVICE", &SkillFormula{
-		Code:    "HN_JACK_FROST_NOVA",
-		Name:    "Jack Frost Nova",
-		Variant: "Explosão",
+		Code:       "HN_JACK_FROST_NOVA",
+		Name:       "Jack Frost Nova",
+		Rebalanced: true,
+		Variant:    "Explosão",
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_sorceryLv := float64(float64(in.LearnName("Self Study Sorcery")))
-			_ = v_sorceryLv
-			return genHyperNovice_withPassiveBonus(in, (((200 + (v_skillLevel * (200 + (v_sorceryLv * 3)))) + (in.T(SPL) * 4)) * (float64(in.BaseLv) / 100)), v_sorceryLv, 1.7, "Angel of Magic")
+			return genRebalance_hyper(in, ((400 + (float64(in.Lv) * (500 + (float64(in.LearnName("Self Study Sorcery")) * 5)))) + (in.T(SPL) * 4)), true, 1.7, 1, 0)
 		},
 		Magic:   true,
 		Element: "Water",
-		Hits:    constHits(4),
+		Hits: func(in FormulaInput) int {
+			return int((func() float64 {
+				return idx([]float64{0, 4, 5, 6, 6, 7, 7, 8, 9, 9, 10}, float64(in.Lv))
+			})())
+		},
 	})
 	regJob("JT_HYPER_NOVICE", &SkillFormula{
-		Code:    "HN_JACK_FROST_NOVA",
-		Name:    "Jack Frost Nova",
-		Variant: "Inicial",
+		Code:       "HN_JACK_FROST_NOVA",
+		Name:       "Jack Frost Nova",
+		Rebalanced: true,
+		Variant:    "Inicial",
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_sorceryLv := float64(float64(in.LearnName("Self Study Sorcery")))
-			_ = v_sorceryLv
-			return genHyperNovice_withUltimate(in, (((v_skillLevel * (200 + (v_sorceryLv * 3))) + (in.T(SPL) * 2)) * (float64(in.BaseLv) / 100)), 1.7, "Angel of Magic")
+			return genRebalance_hyper(in, ((float64(in.Lv) * (200 + (float64(in.LearnName("Self Study Sorcery")) * 3))) + (in.T(SPL) * 2)), true, 1.7, 0, 0)
 		},
 		Magic:   true,
 		Element: "Water",
@@ -1051,11 +1026,10 @@ func init() {
 		Rebalanced: true,
 		Variant:    "Inicial",
 		Ratio: func(in FormulaInput) float64 {
-			return genRebalance_hyper(in, ((800 + (float64(in.Lv) * (700 + (float64(in.LearnName("Self Study Sorcery")) * 4)))) + (in.T(SPL) * 2)), true, 1.5, 1, 0)
+			return genRebalance_hyper(in, ((3000 + (float64(in.Lv) * (1500 + (float64(in.LearnName("Self Study Sorcery")) * 4)))) + (in.T(SPL) * 10)), true, 1.5, 0, 0)
 		},
 		Magic:   true,
 		Element: "Neutral",
-		Hits:    constHits(10),
 	})
 	regJob("JT_IMPERIAL_GUARD", &SkillFormula{
 		Code:       "IG_OVERSLASH",
@@ -2411,16 +2385,11 @@ func init() {
 		Melee:    meleeAlways,
 	})
 	regJob("JT_SHADOW_CROSS", &SkillFormula{
-		Code: "SHC_IMPACT_CRATER",
-		Name: "Impact Crater",
+		Code:       "SHC_IMPACT_CRATER",
+		Name:       "Impact Crater",
+		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_totalPow := float64(in.T(POW))
-			_ = v_totalPow
-			v_baseLevel := float64(float64(in.BaseLv))
-			_ = v_baseLevel
-			return (((v_skillLevel * 65) + (v_totalPow * 3)) * (v_baseLevel / 100))
+			return (((0 + (float64(in.Lv) * 80)) + (in.T(POW) * 3)) * float64(in.BaseLv) / 100)
 		},
 		Hits: func(in FormulaInput) int {
 			return int((func() float64 {
@@ -2589,10 +2558,11 @@ func init() {
 		},
 	})
 	regJob("JT_SHINKIRO", &SkillFormula{
-		Code: "SS_SHIMIRU",
-		Name: "Infiltration",
+		Code:       "SS_SHIMIRU",
+		Name:       "Infiltration",
+		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
-			return 0
+			return (((0 + (float64(in.Lv) * 700)) + (in.T(CON) * 3)) * float64(in.BaseLv) / 100)
 		},
 	})
 	regJob("JT_SHINKIRO", &SkillFormula{
@@ -2750,10 +2720,11 @@ func init() {
 		},
 	})
 	regJob("JT_SHIRANUI", &SkillFormula{
-		Code: "SS_SHIMIRU",
-		Name: "Infiltration",
+		Code:       "SS_SHIMIRU",
+		Name:       "Infiltration",
+		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
-			return 0
+			return (((0 + (float64(in.Lv) * 700)) + (in.T(CON) * 3)) * float64(in.BaseLv) / 100)
 		},
 	})
 	regJob("JT_SHIRANUI", &SkillFormula{
@@ -3201,25 +3172,15 @@ func init() {
 		Element: "Dark",
 	})
 	regJob("JT_SPIRIT_HANDLER", &SkillFormula{
-		Code: "SH_CHUL_HO_SONIC_CLAW",
-		Name: "Chulho Sonic Claw",
+		Code:       "SH_CHUL_HO_SONIC_CLAW",
+		Name:       "Chulho Sonic Claw",
+		Rebalanced: true,
 		Ratio: func(in FormulaInput) float64 {
-			v_skillLevel := float64(float64(in.Lv))
-			_ = v_skillLevel
-			v_totalPow := float64(in.T(POW))
-			_ = v_totalPow
-			v_baseLevel := float64(float64(in.BaseLv))
-			_ = v_baseLevel
-			v_skillBonusLv := float64(float64(in.LearnName("Mystical Creature Mastery")))
-			_ = v_skillBonusLv
-			if float64(in.LearnName("Commune with Chulho")) != 0 {
-				return ((((500 + (v_skillLevel * 850)) + (v_skillBonusLv * 100)) + (v_totalPow * 5)) * (v_baseLevel / 100))
-			}
-			return ((((400 + (v_skillLevel * 750)) + (v_skillBonusLv * 50)) + (v_totalPow * 5)) * (v_baseLevel / 100))
+			return genRebalance_creature(in, 400, 500, 750, 850, 50, 100, false)
 		},
 		CanCrit: func(in FormulaInput) bool {
 			return (func() float64 {
-				return b2f((float64(in.LearnName("Commune with Chulho")) >= 1))
+				return b2f((float64(in.LearnName("Commune with Chulho")) > 0))
 			})() != 0
 		},
 		CritDmg:  0.5,
