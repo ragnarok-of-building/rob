@@ -117,6 +117,7 @@ def passive_effect(key, v, skill_code):
 PASSIVE_ALIASES = {('Genetic', 'Sword Mastery'): 'GN_TRAINING_SWORD'}
 BUFF_NAME_ALIASES = {
     'Gentle Touch - Opposite': 'SR_GENTLETOUCH_CHANGE', 'Gentle Touch - Alive': 'SR_GENTLETOUCH_REVITALIZE',
+    'Wind Walk': 'SN_WINDWALK',
 }
 # Bonuses the simulator gives some other way, by (buff, latam-ro-calc key).
 # Calamity Gale's "range: 350" is latam-ro-calc's Ilimitar Nv5 (100 + 50/Nv),

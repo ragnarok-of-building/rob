@@ -24,8 +24,11 @@ func init() {
 }
 
 func TestBuffsChangeStats(t *testing.T) {
+	// An Archer-like job: Concentrar counts only for a class that learns it.
 	c := &gamedata.Catalog{Jobs: map[int]*gamedata.Job{0: {ID: 0, MaxBaseLv: 99, MaxJobLv: 10, Parent: -1,
-		BaseHP: make([]int, 99), BaseSP: make([]int, 99), JobBonus: make([][12]int, 11), BaseASPD: map[string]int{"Fist": 40}}}}
+		BaseHP: make([]int, 99), BaseSP: make([]int, 99), JobBonus: make([][12]int, 11), BaseASPD: map[string]int{"Fist": 40},
+		Tree: map[int]int{0: 45}}},
+		Skills: map[int]*gamedata.Skill{45: {ID: 45, Code: "AC_CONCENTRATION", MaxLv: 10}}}
 	b := Build{Job: 0, BaseLv: 50, JobLv: 1, Stats: [6]int{50, 50, 50, 50, 50, 50}}
 	plain := Compute(b, c)
 	b.Buffs = map[string]int{"blessing": 10, "incagi": 10, "gloria": 1, "concentration": 10, "food_str": 20, "nope": 3}
@@ -42,6 +45,14 @@ func TestBuffsChangeStats(t *testing.T) {
 	}
 	if r.HIT <= plain.HIT+20 {
 		t.Errorf("HIT %d -> %d: Bênção gives +20 plus DEX/LUK", plain.HIT, r.HIT)
+	}
+	// A class without the skill drops it.
+	j := *c.Jobs[0]
+	j.Tree = nil
+	b.Buffs["concentration"] = 10
+	Normalize(&b, &gamedata.Catalog{Jobs: map[int]*gamedata.Job{0: &j}, Skills: c.Skills})
+	if _, ok := b.Buffs["concentration"]; ok {
+		t.Error("Concentrar kept on a class that does not learn it")
 	}
 }
 

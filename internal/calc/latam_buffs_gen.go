@@ -153,7 +153,7 @@ func init() {
 		{Name: "Plagiarism", Skill: "RG_PLAGIARISM", Levels: map[int][][2]string{1: {{"", "bonus bAspdRate,1;"}}, 2: {{"", "bonus bAspdRate,2;"}}, 3: {{"", "bonus bAspdRate,3;"}}, 4: {{"", "bonus bAspdRate,4;"}}, 5: {{"", "bonus bAspdRate,5;"}}, 6: {{"", "bonus bAspdRate,6;"}}, 7: {{"", "bonus bAspdRate,7;"}}, 8: {{"", "bonus bAspdRate,8;"}}, 9: {{"", "bonus bAspdRate,9;"}}, 10: {{"", "bonus bAspdRate,10;"}}}},
 	})
 	regClassBuffs("JT_HUNTER_H", []ClassBuff{
-		{Name: "Wind Walk", Skill: "", Label: "Wind Walk 5", Toggle: true, Choices: [][2]string{{"0", "—"}, {"5", "Sim"}}, Scripts: map[int]string{5: "bonus bFlee,5;"}},
+		{Name: "Wind Walk", Skill: "SN_WINDWALK", Label: "Wind Walk 5", Toggle: true, Choices: [][2]string{{"0", "—"}, {"5", "Sim"}}, Scripts: map[int]string{5: "bonus bFlee,5;"}},
 		{Name: "Falcon Eyes", Skill: "SN_SIGHT", Label: "Falcon Eyes 10", Toggle: true, Choices: [][2]string{{"0", "—"}, {"10", "Sim"}}, Scripts: map[int]string{10: "bonus bHit,30; bonus bCritical,10; bonus bAllStats,5;"}},
 	})
 	regClassBuffs("JT_SOUL_REAPER", []ClassBuff{

@@ -234,6 +234,7 @@ func Normalize(b *Build, c *gamedata.Catalog) (notes []string) {
 	b.BaseLv = clamp(b.BaseLv, 1, maxBase)
 	b.JobLv = clamp(b.JobLv, 1, maxJob)
 	normalizeBuffs(b)
+	dropForeignSelfBuffs(b, c)
 	// A party buff the class has as its own (the Shura's Chakras) moves to
 	// the class buff: the Buffs window shows only that one.
 	if len(b.Buffs) > 0 {
