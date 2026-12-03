@@ -733,8 +733,16 @@ var dict = map[string][2]string{
 	"Dano que cada personagem do replay causou em monstros (escolha o personagem no topo). Golpes de habilidades com vários impactos (meteoros) contam um a um. Mínimo e Máximo são dos golpes normais; Crítico, o maior crítico (o jogo marca os críticos dos ataques básicos, não os das habilidades).": {"Damage each character in the replay dealt to monsters (pick the character at the top). Skills with several impacts (meteors) count each one. Minimum and Maximum are the normal hits; Critical, the biggest critical (the game flags basic attack criticals, not skill ones).", "Daño que cada personaje del replay causó a monstruos (elige el personaje arriba). Las habilidades con varios impactos (meteoros) cuentan uno a uno. Mínimo y Máximo son de los golpes normales; Crítico, el mayor crítico (el juego marca los críticos de los ataques básicos, no los de las habilidades)."},
 	"Mínimo": {"Min", "Mínimo"},
 	"(ativados ao atacar, ao ser atingido ou ao usar habilidades)": {"(triggered on attack, when hit or on skills)", "(activados al atacar, al recibir daño o al usar habilidades)"},
-	"Esta lista de comandos":                                          {"This command list", "Esta lista de comandos"},
-	"Janelas flutuantes (liga/desliga)":                               {"Floating windows (on/off)", "Ventanas flotantes (activar/desactivar)"},
+	"Faltam os seus traços": {"Your traits are missing", "Faltan tus rasgos"},
+	"O replay não trouxe POW, STA, WIS, SPL, CON e CRT. Digite abaixo os valores do seu personagem para o dano sair certo.": {
+		"The replay did not bring POW, STA, WIS, SPL, CON and CRT. Type your character's values below so the damage comes out right.",
+		"El replay no trajo POW, STA, WIS, SPL, CON y CRT. Escribe abajo los valores de tu personaje para que el daño salga bien."},
+	"Dica: na próxima gravação, troque de mapa depois de começar a gravar, e os traços vêm junto.": {
+		"Tip: next time, change maps after you start recording, and the traits come along.",
+		"Consejo: en la próxima grabación, cambia de mapa después de empezar a grabar, y los rasgos vienen junto."},
+	"Entendi":                           {"Got it", "Entendido"},
+	"Esta lista de comandos":            {"This command list", "Esta lista de comandos"},
+	"Janelas flutuantes (liga/desliga)": {"Floating windows (on/off)", "Ventanas flotantes (activar/desactivar)"},
 	"A mesma tecla de novo fecha a janela (ou a traz para a frente).": {"The same key again closes the window (or brings it to the front).", "La misma tecla otra vez cierra la ventana (o la trae al frente)."},
 	"Build":                                                   {"Build", "Build"},
 	"Salvar o build neste navegador":                          {"Save the build in this browser", "Guardar el build en este navegador"},

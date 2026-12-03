@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"strconv"
+	"time"
 
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -16,10 +17,15 @@ import (
 const maxReplay = 16 << 20
 
 type replayState struct {
-	dmg  *view.ReplayDamage
-	who  Select
-	char int
-	mobs map[int]*Details
+	dmg *view.ReplayDamage
+	// noTraits: the replay just opened (at noTraitsAt) is a 4th class
+	// without its traits; the attributes window asks for them until any is
+	// set or another build opens.
+	noTraits   bool
+	noTraitsAt time.Time
+	who        Select
+	char       int
+	mobs       map[int]*Details
 }
 
 // importReplay asks for a .rrf and opens the build it shows.
@@ -38,7 +44,12 @@ func (a *App) importReplayFile(buf []byte) {
 		if err != nil {
 			a.Say(a.T("Não consegui ler este replay. Ele é um .rrf gravado pelo cliente do RO LATAM?"), true)
 		} else {
+			noTraits := false
 			for _, n := range notes {
+				if n == a.T(view.ReplayNoTraits) {
+					noTraits = true // a card in the attributes window, not a chat line
+					continue
+				}
 				a.Say(n, false)
 			}
 			a.mu.Lock()
@@ -46,6 +57,9 @@ func (a *App) importReplayFile(buf []byte) {
 			a.savedID = ""
 			a.mu.Unlock()
 			a.OpenBuild(b)
+			a.mu.Lock()
+			a.replay.noTraits, a.replay.noTraitsAt = noTraits, time.Now()
+			a.mu.Unlock()
 			if dmg != nil {
 				a.showReplayDamage = true
 			}

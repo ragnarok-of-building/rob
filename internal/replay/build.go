@@ -21,6 +21,10 @@ var equipBits = []struct {
 	{0x80000, calc.ShShoes}, {0x100000, calc.ShAccR}, {0x200000, calc.ShAccL},
 }
 
+// NoTraitsNote is the note for a 4th class whose recording has no traits
+// (the window shows it as a card over the trait fields).
+const NoTraitsNote = "A gravação não trouxe os traços (POW, STA...): ajuste-os na janela de atributos."
+
 // ToBuild turns a snapshot into a build plus notes for the user about what
 // could not be imported. The build still goes through calc.Normalize.
 func ToBuild(s *Snapshot, c *gamedata.Catalog) (calc.Build, []string) {
@@ -42,7 +46,7 @@ func ToBuild(s *Snapshot, c *gamedata.Catalog) (calc.Build, []string) {
 			}
 		}
 	} else if j := c.Jobs[s.Job]; j != nil && j.Fourth {
-		notes = append(notes, "A gravação não trouxe os traços (POW, STA...): ajuste-os na janela de atributos.")
+		notes = append(notes, NoTraitsNote)
 	}
 	unknown := 0
 	for _, it := range s.Equipped {

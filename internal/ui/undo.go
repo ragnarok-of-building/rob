@@ -44,6 +44,7 @@ func (a *App) record(nb calc.Build) {
 // the one before.
 func (a *App) OpenBuild(b calc.Build) {
 	a.mu.Lock()
+	a.replay.noTraits = false // the replay's "fill in your traits" card
 	a.hist.undo, a.hist.redo = nil, nil
 	a.hist.step = true
 	a.mu.Unlock()

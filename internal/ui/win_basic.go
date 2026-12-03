@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
+	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -587,7 +589,11 @@ func (a *App) statusBody(gtx C) D {
 		points("Pontos de atributo:", r.Points),
 	}
 	if v.Job != nil && v.Job.Fourth {
-		kids = append(kids, Sep,
+		kids = append(kids, Sep)
+		if a.askTraits(v.Build.Traits) {
+			kids = append(kids, a.noTraitsCard(r.TraitPoints))
+		}
+		kids = append(kids,
 			RowTop(28,
 				statTable(r.Traits, traitNames, &s.tplus, &s.tminu, &s.trait, 0, r.MaxTrait, func(b *calc.Build, i, v int) { b.Traits[i] = v }, false, &s.traitTip, true),
 				derived([][2]string{
@@ -619,6 +625,82 @@ func (a *App) statusBody(gtx C) D {
 		kids = append(kids, T(th, "! "+a.T(w)).C(ColDown).Wrapping().W())
 	}
 	return Col(3, kids...)(gtx)
+}
+
+// askTraits says whether the replay just imported left the traits out and
+// the player has not filled any in yet.
+func (a *App) askTraits(traits [6]int) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.replay.noTraits {
+		return false
+	}
+	for _, t := range traits {
+		if t != 0 {
+			a.replay.noTraits = false // filled in: the card has done its job
+			return false
+		}
+	}
+	return true
+}
+
+// noTraitsPulse is how long the card's border pulses after the import.
+const noTraitsPulse = 4 * time.Second
+
+// noTraitsCard asks for the traits the replay did not bring, over the
+// trait fields: an amber card with a "!" badge, the points to distribute,
+// and a border that pulses for the first seconds. It stays until a trait
+// is set.
+func (a *App) noTraitsCard(points int) layout.Widget {
+	th := a.Th
+	return func(gtx C) D {
+		a.mu.Lock()
+		since := gtx.Now.Sub(a.replay.noTraitsAt)
+		a.mu.Unlock()
+		line, width := ColCompare, gtx.Dp(2)
+		if since < noTraitsPulse {
+			// Three soft pulses: the border thickens and fades back.
+			k := float32(math.Sin(float64(since) / float64(noTraitsPulse) * 3 * 2 * math.Pi))
+			if k > 0 {
+				width += int(k * float32(gtx.Dp(2)))
+			}
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		bar := gtx.Dp(5) // the accent bar on the left (the inset leaves 10 dp after it)
+		body := func(gtx C) D {
+			badge := func(gtx C) D {
+				sz := gtx.Dp(20)
+				r := image.Rectangle{Max: image.Pt(sz, sz)}
+				FillRound(gtx, r, ColCompare, sz/2, sz/2, sz/2, sz/2)
+				g := gtx
+				g.Constraints = layout.Exact(r.Max)
+				layout.Center.Layout(g, B(th, "!").C(rgb(0xffffff)).W())
+				return D{Size: r.Max}
+			}
+			kids := []layout.Widget{
+				Row(6, badge, B(th, a.T("Faltam os seus traços")).C(ColCompare).W()),
+				T(th, a.T("O replay não trouxe POW, STA, WIS, SPL, CON e CRT. Digite abaixo os valores do seu personagem para o dano sair certo.")).Wrapping().W(),
+			}
+			if points > 0 {
+				kids = append(kids, B(th, fmt.Sprintf(a.T("%d pontos de traço para distribuir"), points)).W())
+			}
+			kids = append(kids, T(th, a.T("Dica: na próxima gravação, troque de mapa depois de começar a gravar, e os traços vêm junto.")).Sz(SmallText).C(ColMuted).Wrapping().W())
+			return Col(4, kids...)(gtx)
+		}
+		m := op.Record(gtx.Ops)
+		dims := Inset(8, 10, 8, 15).Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return body(gtx)
+		})
+		call := m.Stop()
+		r := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, dims.Size.Y)}
+		rad := gtx.Dp(4)
+		FillRound(gtx, r, ColCompareBg, rad, rad, rad, rad)
+		FillRound(gtx, image.Rect(0, 0, bar, r.Max.Y), ColCompare, rad, 0, 0, rad)
+		call.Add(gtx.Ops)
+		Border(gtx, r, line, width, rad)
+		return D{Size: r.Max}
+	}
 }
 
 // tipRows lays attribute effect lines as "label  value" rows of a tooltip.
