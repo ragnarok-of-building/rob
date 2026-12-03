@@ -77,7 +77,9 @@ func inChain(c *gamedata.Catalog, jobID int, code string) bool {
 // damage modifiers. Only the Star Emperor line has one: Kihop (learned
 // level, +15%/lv +10%) and the Wrath that matches the target's size,
 // +(base level + LUK + DEX [+ STR for Star]) / (12 - 3 x Nv) % (bROWiki:
-// ÷9, ÷6, ÷3). Under Milagre, Fúria Estelar reaches every target.
+// ÷9, ÷6, ÷3). Under Milagre, Fúria Estelar reaches every target, at its
+// learned level when the build sets none: what a replay with Milagre gets
+// (replay.efstMiracle), so turning Milagre on alone is enough.
 func classFinalAtk(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, atk int64, step func(label, format string, args ...any)) int64 {
 	if !inChain(c, b.Job, "JT_STAR_EMPEROR") {
 		return atk
@@ -92,6 +94,9 @@ func classFinalAtk(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, 
 	for i := len(wrathByAlignment) - 1; i >= 0; i-- {
 		w := wrathByAlignment[i]
 		lv := min(b.Atk.States[stateKey(w.state)], 3)
+		if lv <= 0 && miracle && w.withStr {
+			lv = min(learnedLv(b, c, "SG_STAR_ANGER"), 3)
+		}
 		aligned := m.Size == w.size && m.HP >= w.minHP || miracle && w.withStr
 		if lv <= 0 || !aligned {
 			continue
