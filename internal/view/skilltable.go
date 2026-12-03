@@ -36,7 +36,7 @@ func (s *Server) skillTable(b calc.Build, r calc.Result, l string) []skillRow {
 		if sk == nil || lv <= 0 || sk.Free() {
 			continue
 		}
-		if _, ok := sk.RatioAt(lv); ok || calc.FormulaFor(c, b.Job, sk.Code) != nil {
+		if _, ok := sk.RatioAt(lv); ok || calc.FormulaFor(c, b.Phase, b.Job, sk.Code) != nil {
 			ids = append(ids, id)
 		}
 	}

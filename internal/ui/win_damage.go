@@ -324,7 +324,7 @@ func (a *App) damageBody(gtx C) D {
 		kids = append(kids, T(th, a.T(n)).Sz(SmallText).C(ColMuted).Wrapping().W())
 	}
 	note := a.T("Base: fórmula física do rAthena (renewal) com os ajustes do LATAM medidos pelo latam-ro-calc (MIT).")
-	if d.RatioSource != "fórmula LATAM" {
+	if d.RatioSource != "fórmula LATAM" && !d.RatioPhase {
 		note += " " + a.T("Esta habilidade ainda usa o % da descrição.")
 	}
 	kids = append(kids, T(th, note).Sz(SmallText).C(ColMuted).Wrapping().W())
@@ -332,10 +332,28 @@ func (a *App) damageBody(gtx C) D {
 }
 
 func (a *App) ratioSource(d view.DamageView) layout.Widget {
-	th, s := a.Th, &a.damage
+	th := a.Th
 	return func(gtx C) D {
 		var ws []layout.Widget
 		ws = append(ws, T(th, "%").W())
+		switch {
+		case d.RatioPhase:
+			ws = append(ws, B(th, a.T("fórmula da próxima fase")).C(ColCompare).W(), T(th, a.T("(rebalanceamento do kRO de 21/12/2022)")).W())
+		default:
+			ws = append(ws, a.ratioSourceLatam(d)...)
+		}
+		if d.Hits > 1 {
+			ws = append(ws, T(th, fmt.Sprintf("· %d %s", d.Hits, a.T("golpes"))).W())
+		}
+		return Row(4, ws...)(gtx)
+	}
+}
+
+// ratioSourceLatam says where a LATAM % comes from.
+func (a *App) ratioSourceLatam(d view.DamageView) []layout.Widget {
+	th, s := a.Th, &a.damage
+	var ws []layout.Widget
+	{
 		switch d.RatioSource {
 		case "fórmula LATAM":
 			ws = append(ws, B(th, a.T("fórmula LATAM")).C(ColUp).W(), T(th, a.T("(nível base, POW, maestrias e estados)")).W())
@@ -352,11 +370,8 @@ func (a *App) ratioSource(d view.DamageView) layout.Widget {
 		default:
 			ws = append(ws, T(th, a.T("de ataque básico")).W())
 		}
-		if d.Hits > 1 {
-			ws = append(ws, T(th, fmt.Sprintf("· %d %s", d.Hits, a.T("golpes"))).W())
-		}
-		return Row(4, ws...)(gtx)
 	}
+	return ws
 }
 
 func (a *App) mobList(gtx C) D {

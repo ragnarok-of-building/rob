@@ -69,11 +69,21 @@ def object_fields(src):
     return spreads, fields
 
 
+REF_ENTRY = re.compile(r"""(?:'((?:[^'\\]|\\.)+)'|"([^"]+)")\s*:\s*(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})""")
+
+
 class Rebalance:
-    def __init__(self, root):
+    """One rebalance bundle of skills/rebalance-2026.ts, as its
+    resolveRebalancedSkill applies it: version '2022' is the 02/06/2022 kRO
+    rebalance (REBALANCE_2022_PATCHES, LATAM's "current" formulas since the
+    28/10/2026 client); '2026' is the 21/12/2022 one (REBALANCE_2026_PATCHES,
+    its formula references were published in February 2026), which LATAM
+    has not taken yet."""
+
+    def __init__(self, root, version='2022'):
         skills = os.path.join(root, 'src', 'app', 'skills')
         src = strip_comments(open(os.path.join(skills, 'rebalance-2026.ts'), encoding='utf-8').read())
-        self.patches = {}
+        self.version = version
         raw = {}
         for name in ('REBALANCE_2026_PATCHES', 'REBALANCE_2022_PATCHES'):
             m = re.search(name + r'\s*:\s*Record<[^>]+>\s*=\s*\{', src)
@@ -81,16 +91,24 @@ class Rebalance:
             raw[name] = split_top(body[1:-1])
         self._resolved = {}
         p26 = self._resolve_table(raw['REBALANCE_2026_PATCHES'], {})
-        self.patches = self._resolve_table(raw['REBALANCE_2022_PATCHES'], {'REBALANCE_2026_PATCHES': p26})
+        if version == '2026':
+            self.patches = p26
+        else:
+            self.patches = self._resolve_table(raw['REBALANCE_2022_PATCHES'], {'REBALANCE_2026_PATCHES': p26})
+        self.variants = hyper_variants(src)
 
-        ref = open(os.path.join(skills, 'rebalance-2022-reference.ts'), encoding='utf-8').read()
+        ref_file = 'rebalance-2026-reference.ts' if version == '2026' else 'rebalance-2022-reference.ts'
+        ref = open(os.path.join(skills, ref_file), encoding='utf-8').read()
         self.groups = []  # (classes, {skill: data})
         for gm in re.finditer(r'\{\s*classes:\s*\[([^\]]*)\][^{]*skills:\s*\{', ref):
             classes = re.findall(r'ClassName\.(\w+)', gm.group(1))
             body = ref[gm.end() - 1:match_brace(ref, gm.end() - 1) + 1]
             data = {}
-            for sm in re.finditer(r"'([^']+)'\s*:\s*(\{[^{}]*\})", body):
-                data[sm.group(1)] = json.loads(sm.group(2))
+            # Keys are single- or double-quoted (with \' inside: Hell\'s
+            # Drive), and a timing may be an object ({"base", "perLevel"}).
+            for sm in REF_ENTRY.finditer(body):
+                key = (sm.group(1) if sm.group(1) is not None else sm.group(2)).replace("\\'", "'")
+                data[key] = json.loads(sm.group(3))
             self.groups.append((classes, data))
         self.reference = {}
         for _classes, data in self.groups:
@@ -138,8 +156,16 @@ class Rebalance:
         for k, v in patch.items():
             f[k] = v
             f['__dsl__'].add(k)
-        if patch.get('canCri', '').strip() not in ('', 'false'):
+        # Only the 2022 bundle halves the crit damage of every skill that can
+        # crit; the later one says so per skill.
+        if self.version == '2022' and patch.get('canCri', '').strip() not in ('', 'false'):
             f['criDmgPercentage'] = '0.5'
+        # The Hyper Novice's second packets (Explosão, Inicial) have their
+        # own formula in both bundles (hyperVariant).
+        variant = (fields.get('labelSuffix') or '').strip('\'"` ')
+        for k, v in self.variants.get((name, variant), {}).items():
+            f[k] = v
+            f['__dsl__'].add(k)
         return f
 
     def extra_skills(self, stem, existing):
@@ -167,6 +193,33 @@ class Rebalance:
                         f['__dsl__'].add(k)
                 out.append((name, f))
         return out
+
+
+def hyper_variants(src):
+    """(skill, labelSuffix) -> fields, from rebalance-2026.ts's hyperVariant:
+    `if (skill.name === 'X' && skill.labelSuffix === 'Y') return { ... };`.
+    Only formula and totalHit count (hit is a display split)."""
+    out = {}
+    m = re.search(r'function hyperVariant\([^)]*\)[^{]*\{', src)
+    if not m:
+        return out
+    body = src[m.end() - 1:match_brace(src, m.end() - 1) + 1]
+    for vm in re.finditer(r"if \(skill\.name === '([^']+)' && skill\.labelSuffix === '([^']+)'\) return (\{)", body):
+        start = vm.end() - 1
+        obj = body[start:match_brace(body, start) + 1]
+        _spreads, fields = object_fields(obj)
+        out[(vm.group(1), vm.group(2))] = {k: v for k, v in fields.items() if k in ('formula', 'totalHit')}
+    return out
+
+
+def timing_at(t, lv):
+    """A reference timing (seconds) at a skill level: a number, a list per
+    level, or {base, perLevel}."""
+    if isinstance(t, (int, float)):
+        return float(t)
+    if isinstance(t, list):
+        return float(t[min(max(lv, 1), len(t)) - 1])
+    return float(t['base']) + float(t['perLevel']) * lv
 
 
 TRAITS = {'pow': 'pow', 'spl': 'spl', 'con': 'con'}

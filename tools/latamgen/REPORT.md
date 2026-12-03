@@ -1,6 +1,6 @@
 # latamgen report
 
-Translated: 251 · partial: 29 · not translated: 31
+Translated: 251 · partial: 29 · not translated: 33
 
 - AbyssChaser · Deft Stab (ABC_DEFT_STAB): partial: not simulated: damageRepeat
 - AbyssChaser · Chain Reaction Shot (ABC_CHAIN_REACTION_SHOT): partial: not simulated: part2
@@ -44,7 +44,9 @@ Translated: 251 · partial: 29 · not translated: 31
 - ShadowChaser · **Severe Rainstorm** (WM_SEVERE_RAINSTORM): not translated: Unsupported identifier {
 - ShadowChaser · Genesis Ray (LG_RAYOFGENESIS): partial: element chosen by the skill at runtime (uses the weapon element here)
 - Shinkiro · Huuma Shuriken - Construct (SS_FUUMAKOUCHIKU): partial: not simulated: part2
+- Shinkiro · **Melting**: skill not found in the client
 - Shiranui · Huuma Shuriken - Construct (SS_FUUMAKOUCHIKU): partial: not simulated: part2
+- Shiranui · **Melting**: skill not found in the client
 - Sorcerer · Psychic Wave (SO_PSYCHIC_WAVE): partial: element chosen by the skill at runtime (uses the weapon element here)
 - Sorcerer · **Poison Burst** (SO_POISON_BUSTER): not translated: Unsupported input.totalBonus
 - SpiritHandler · Hyunrok Breeze (SH_HYUN_ROKS_BREEZE): partial: element chosen by the skill at runtime (uses the weapon element here)
@@ -62,3 +64,4 @@ Translated: 251 · partial: 29 · not translated: 31
 - Trouvere · Rose Blossom (TR_ROSEBLOSSOM): partial: not simulated: part2
 - Trouvere · Metallic Fury (TR_METALIC_FURY): partial: element chosen by the skill at runtime (uses the weapon element here); not simulated: part2
 - Warlock · Hell Inferno (WL_HELLINFERNO): partial: not simulated: part2
+- **Spiral Pierce Max**: next phase times not mapped (skill not found)

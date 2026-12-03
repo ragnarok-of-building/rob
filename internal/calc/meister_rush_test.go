@@ -26,7 +26,7 @@ func TestRushQuake(t *testing.T) {
 		t.Fatalf("Avanço should go by level 1-10, +5%% each: %+v", rush)
 	}
 	quake := false
-	for _, s := range StatesFor(c, 4253) {
+	for _, s := range StatesFor(c, "", 4253) {
 		quake = quake || s.Key == stateKey(quakeState)
 	}
 	if !quake {

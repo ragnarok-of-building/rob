@@ -27,6 +27,9 @@ import (
 type cmpState struct {
 	open []string               // slots in comparison, in the order opened
 	over map[string]*calc.Equip // what the comparison has there (nil: empty)
+	// phase, when set, is the server phase the comparison is on (the
+	// Resumo's phase comparison: the build on another phase).
+	phase *string
 
 	btn          map[string]*widget.Clickable // ↔ of each slot
 	pick, remove map[string]*widget.Clickable // a comparison slot, its ×
@@ -34,16 +37,16 @@ type cmpState struct {
 	at           map[string]*Anchor // where each comparison slot is (the editor drops under it)
 
 	// The comparison computed (guarded by App.mu).
-	seq   int
-	key   string // build + comparison it was computed for
-	view  view.BuildView
+	seq  int
+	key  string // build + comparison it was computed for
+	view view.BuildView
 	// Each piece alone: its damage change, measured on the window's
 	// goroutine when the build or the comparison changed (gainsAt).
 	gains   map[string]view.PieceGain
 	gainsAt string
 	ver     int // bumped by every change to the comparison
-	ready bool
-	dirty bool // the build or the comparison changed since
+	ready   bool
+	dirty   bool // the build or the comparison changed since
 }
 
 func clickable(m *map[string]*widget.Clickable, key string) *widget.Clickable {
@@ -61,10 +64,18 @@ func clickable(m *map[string]*widget.Clickable, key string) *widget.Clickable {
 // comparing reports whether a slot is in comparison.
 func (a *App) comparing(slot string) bool { return slices.Contains(a.ecmp.open, slot) }
 
-// compareBuild is the build with the comparison's pieces on.
+// compareBuild is the build with the comparison's pieces on, on the
+// comparison's phase.
 func (a *App) compareBuild() calc.Build {
-	return a.V.Overlay(a.Build(), a.ecmp.over)
+	nb := a.V.Overlay(a.Build(), a.ecmp.over)
+	if p := a.ecmp.phase; p != nil {
+		nb = a.V.OnPhase(nb, *p)
+	}
+	return nb
 }
+
+// compareOn reports whether anything is in comparison (slots or a phase).
+func (a *App) compareOn() bool { return len(a.ecmp.open) > 0 || a.ecmp.phase != nil }
 
 // openCompare puts a slot in comparison and opens its piece in the slot
 // editor.
@@ -84,7 +95,12 @@ func (a *App) closeCompare(slot string) {
 	s := &a.ecmp
 	s.open = slices.DeleteFunc(s.open, func(k string) bool { return k == slot })
 	if len(s.open) == 0 {
+		phase := s.phase // the phase comparison goes on
 		a.clearCompare()
+		if phase != nil {
+			s.phase = phase
+			a.markCompare()
+		}
 		return
 	}
 	delete(s.over, slot)
@@ -103,7 +119,7 @@ func (a *App) closeCompare(slot string) {
 // clearCompare ends the comparison.
 func (a *App) clearCompare() {
 	s := &a.ecmp
-	s.open, s.over = nil, nil
+	s.open, s.over, s.phase = nil, nil, nil
 	if a.slot.cmp {
 		a.slot.cmp = false
 		a.equipDone()
@@ -162,7 +178,7 @@ func (a *App) refreshCompare() {
 	dirty := s.dirty
 	s.dirty = false
 	a.mu.Unlock()
-	if !dirty || len(s.open) == 0 {
+	if !dirty || !a.compareOn() {
 		return
 	}
 	cb := a.compareBuild()
@@ -190,7 +206,7 @@ func (a *App) refreshCompare() {
 
 // compareView is the comparison's windows, once computed.
 func (a *App) compareView() (view.BuildView, bool) {
-	if len(a.ecmp.open) == 0 {
+	if !a.compareOn() {
 		return view.BuildView{}, false
 	}
 	a.mu.Lock()
@@ -235,13 +251,20 @@ func (a *App) compareSlotNames(v view.BuildView) []string {
 	return out
 }
 
-// compareSummary is "↔ 2 slots em comparação".
+// compareSummary is "↔ 2 slots em comparação", "↔ Prévia 260/55" or
+// both.
 func (a *App) compareSummary() string {
-	n := len(a.ecmp.open)
-	if n == 1 {
-		return "↔ " + a.T("1 slot em comparação")
+	var parts []string
+	if p := a.ecmp.phase; p != nil {
+		parts = append(parts, "↔ "+a.phaseShort(*p))
 	}
-	return fmt.Sprintf("↔ "+a.T("%d slots em comparação"), n)
+	switch n := len(a.ecmp.open); {
+	case n == 1:
+		parts = append(parts, "↔ "+a.T("1 slot em comparação"))
+	case n > 1:
+		parts = append(parts, fmt.Sprintf("↔ "+a.T("%d slots em comparação"), n))
+	}
+	return strings.Join(parts, " · ")
 }
 
 // equippedMsg is what the chat says when the slot editor puts an item on.

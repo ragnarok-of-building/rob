@@ -20,7 +20,7 @@ func skyCatalog() *gamedata.Catalog {
 
 func sky(t *testing.T, code string) *SkillFormula {
 	t.Helper()
-	f := FormulaFor(skyCatalog(), 4302, code)
+	f := FormulaFor(skyCatalog(), "", 4302, code)
 	if f == nil {
 		t.Fatalf("no generated formula for %s", code)
 	}
@@ -84,10 +84,10 @@ func TestPerClassLookup(t *testing.T) {
 	}}
 	regJob("JT_RUNE_KNIGHT_H", &SkillFormula{Code: "TEST_SKILL", Name: "rk"})
 	regJob("JT_DRAGON_KNIGHT", &SkillFormula{Code: "TEST_SKILL", Name: "dk"})
-	if f := FormulaFor(c, 4252, "TEST_SKILL"); f == nil || f.Name != "dk" {
+	if f := FormulaFor(c, "", 4252, "TEST_SKILL"); f == nil || f.Name != "dk" {
 		t.Errorf("DK got %+v", f)
 	}
-	if f := FormulaFor(c, 4060, "TEST_SKILL"); f == nil || f.Name != "rk" {
+	if f := FormulaFor(c, "", 4060, "TEST_SKILL"); f == nil || f.Name != "rk" {
 		t.Errorf("RK got %+v", f)
 	}
 }

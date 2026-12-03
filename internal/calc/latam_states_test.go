@@ -29,7 +29,7 @@ func TestClassStatesOffered(t *testing.T) {
 		return 0
 	}
 	has := func(jobID int, name string) bool {
-		for _, o := range StatesFor(c, jobID) {
+		for _, o := range StatesFor(c, "", jobID) {
 			if o.Key == stateKey(name) {
 				return true
 			}
@@ -37,7 +37,7 @@ func TestClassStatesOffered(t *testing.T) {
 		return false
 	}
 	for _, j := range c.Jobs {
-		for _, o := range StatesFor(c, j.ID) {
+		for _, o := range StatesFor(c, "", j.ID) {
 			if strings.Contains(o.Label, "ternS") || o.Label == "v angel" {
 				t.Errorf("%s offers %q", j.Code, o.Label)
 			}

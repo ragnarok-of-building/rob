@@ -72,13 +72,13 @@ func TestCalamityGaleWindhawk(t *testing.T) {
 		}
 	}
 	keys := map[string]bool{}
-	for _, o := range StatesFor(c, wh) {
+	for _, o := range StatesFor(c, "", wh) {
 		keys[o.Key] = true
 	}
 	if !keys[stateKey(calamityState)] || !keys[stateKey(unlimitState)] {
 		t.Errorf("Windhawk states %v: want Calamity Gale and Ilimitar", keys)
 	}
-	gs := FormulaFor(c, wh, "WH_GALESTORM")
+	gs := FormulaFor(c, "", wh, "WH_GALESTORM")
 	if gs == nil {
 		t.Fatal("no Gale Storm formula")
 	}

@@ -68,7 +68,7 @@ func autocasts(b calc.Build, r calc.Result, c *gamedata.Catalog, m *gamedata.Mon
 				break
 			}
 		}
-		f := calc.FormulaFor(c, b.Job, k.code)
+		f := calc.FormulaFor(c, b.Phase, b.Job, k.code)
 		if sk == nil || f == nil {
 			continue
 		}

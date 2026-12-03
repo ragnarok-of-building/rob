@@ -85,6 +85,7 @@ type App struct {
 	equip  equipState
 	char   charState
 	ecmp   cmpState
+	phase  phaseState
 	fxBtns map[string]*widget.Clickable // the Resumo's item effects
 	slot   slotState
 	cmp    compareState
