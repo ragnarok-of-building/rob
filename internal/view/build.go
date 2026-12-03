@@ -33,8 +33,8 @@ var equipSlots = []slotInfo{
 }
 
 var shadowSlots = []slotInfo{
-	{calc.ShArmor, "Armadura Sombria", "L"}, {calc.ShWeapon, "Arma Sombria", "R"},
-	{calc.ShShield, "Escudo Sombrio", "L"}, {calc.ShShoes, "Sapatos Sombrios", "R"},
+	{calc.ShWeapon, "Arma Sombria", "L"}, {calc.ShShield, "Escudo Sombrio", "R"},
+	{calc.ShArmor, "Armadura Sombria", "L"}, {calc.ShShoes, "Sapatos Sombrios", "R"},
 	{calc.ShAccR, "Brinco Sombrio", "L"}, {calc.ShAccL, "Colar Sombrio", "R"},
 }
 
