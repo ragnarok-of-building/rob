@@ -13,7 +13,7 @@ func starCatalog() *gamedata.Catalog {
 		4239: {ID: 4239, Code: "JT_STAR_EMPEROR", Parent: -1},
 		4047: {ID: 4047, Code: "JT_STAR", Parent: -1},
 	}
-	c.Skills = map[int]*gamedata.Skill{424: {ID: 424, Code: "TK_POWER", MaxLv: 5}}
+	c.Skills = map[int]*gamedata.Skill{424: {ID: 424, Code: "TK_POWER", MaxLv: 5}, 437: {ID: 437, Code: "SG_STAR_ANGER", MaxLv: 3}}
 	return c
 }
 
@@ -129,5 +129,20 @@ func TestWrathLevelsAndMiracle(t *testing.T) {
 	b.Atk.States[stateKey("Miracle")] = 1
 	if d := Damage(b, baseResult(), c, target(0, 0, 0), Attack{}); d.Avg != 637 {
 		t.Errorf("Fúria Estelar + Milagre: avg %d, want 637", d.Avg)
+	}
+	// Milagre alone, as the Buffs window turns it on: Fúria Estelar at its
+	// learned level, as a replay with Milagre (it did nothing: reported).
+	b.Atk.States = map[string]int{stateKey("Miracle"): 1}
+	if d := Damage(b, baseResult(), c, target(0, 0, 0), Attack{}); d.Avg != 325 {
+		t.Errorf("Milagre without Fúria Estelar learned: avg %d, want 325", d.Avg)
+	}
+	b.Skills = map[int]int{437: 3}
+	if d := Damage(b, baseResult(), c, target(0, 0, 0), Attack{}); d.Avg != 637 {
+		t.Errorf("Milagre alone, Fúria Estelar learned Nv 3: avg %d, want 637", d.Avg)
+	}
+	// A level chosen in the window wins over the learned one: Nv 1, +288/9 = 32%.
+	b.Atk.States[stateKey("Wrath of")] = 1
+	if d := Damage(b, baseResult(), c, target(0, 0, 0), Attack{}); d.Avg != 429 {
+		t.Errorf("Milagre + Fúria Estelar Nv 1: avg %d, want 429", d.Avg)
 	}
 }
