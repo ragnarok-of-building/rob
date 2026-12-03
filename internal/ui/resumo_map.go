@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"math"
 	"strconv"
+	"strings"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -32,7 +33,7 @@ type mapTabState struct {
 	found   []view.MapChoice
 	pick    []widget.Clickable
 	sortBy  string
-	sorts   [3]widget.Clickable
+	sorts   [4]widget.Clickable // the fourth (Ganho) only while comparing
 	rows    map[int]*widget.Clickable
 	conv    [10]widget.Clickable
 	list    widget.List
@@ -42,6 +43,11 @@ type mapTabState struct {
 	key  string
 	view *view.MapView
 	for_ string // the key view was computed for
+	// The same for the equipment window's comparison build.
+	cseq  int
+	ckey  string
+	cview *view.MapView
+	cfor  string
 }
 
 const (
@@ -68,28 +74,48 @@ func (a *App) refreshMap() {
 	if code == "" {
 		return
 	}
-	b := a.Build()
-	key := view.EncodeBuild(b) + "|" + code + "|" + a.Lang
+	a.mapJob(a.Build(), code, &s.key, &s.seq, &s.view, &s.for_)
+	if a.compareOn() {
+		a.mapJob(a.compareBuild(), code, &s.ckey, &s.cseq, &s.cview, &s.cfor)
+	}
+}
+
+// mapJob computes build b's map list in the background when it is not the
+// one last asked for (the build's own, or the comparison's).
+func (a *App) mapJob(b calc.Build, code string, key *string, seq *int, out **view.MapView, done *string) {
+	k := view.EncodeBuild(b) + "|" + code + "|" + a.Lang
 	a.mu.Lock()
-	if key == s.key {
+	if k == *key {
 		a.mu.Unlock()
 		return
 	}
-	s.key = key
-	s.seq++
-	seq, lang := s.seq, a.Lang
+	*key = k
+	*seq++
+	n, lang := *seq, a.Lang
 	a.mu.Unlock()
 	go func() {
 		mv := a.V.MapDamage(b, code, lang)
 		a.mu.Lock()
-		if seq == s.seq {
-			s.view, s.for_ = mv, key
+		if n == *seq {
+			*out, *done = mv, k
 		}
 		a.mu.Unlock()
 		if a.Invalidate != nil {
 			a.Invalidate()
 		}
 	}()
+}
+
+// mapCompare is the map list for the equipment comparison's build (nil
+// when nothing is in comparison), and whether it is up to date.
+func (a *App) mapCompare() (*view.MapView, bool) {
+	if !a.compareOn() {
+		return nil, true
+	}
+	s := &a.mapTab
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return s.cview, s.cview != nil && s.cfor == s.ckey
 }
 
 // mapView is the map list last computed, and whether it is for the build
@@ -193,13 +219,33 @@ func (a *App) mapPanel(gtx C) D {
 	if mv == nil || mv.Code != code {
 		return T(th, a.T("Calculando…")).C(ColMuted).W()(gtx)
 	}
+	sortKeys := []string{view.MapSortUses, view.MapSortDamage, view.MapSortCount, view.MapSortGain}
 	for i := range s.sorts {
 		if s.sorts[i].Clicked(gtx) {
-			s.sortBy = []string{view.MapSortUses, view.MapSortDamage, view.MapSortCount}[i]
+			s.sortBy = sortKeys[i]
+		}
+	}
+	// The comparison: the same map for the compared build, its rows by
+	// monster (none while it computes or for another map).
+	cv, cfresh := a.mapCompare()
+	if cv != nil && cv.Code != mv.Code {
+		cv = nil
+	}
+	comparing := a.compareOn()
+	cmpRow := map[int]*view.MapRow{}
+	if cv != nil {
+		for i := range cv.Rows {
+			cmpRow[cv.Rows[i].ID] = &cv.Rows[i]
 		}
 	}
 	rows := append([]view.MapRow(nil), mv.Rows...)
-	view.SortMapRows(rows, s.sortBy)
+	if s.sortBy == view.MapSortGain && cv != nil {
+		view.SortMapRowsByGain(rows, cv)
+	} else if s.sortBy == view.MapSortGain {
+		view.SortMapRows(rows, view.MapSortUses)
+	} else {
+		view.SortMapRows(rows, s.sortBy)
+	}
 	if s.rows == nil {
 		s.rows = map[int]*widget.Clickable{}
 	}
@@ -238,22 +284,52 @@ func (a *App) mapPanel(gtx C) D {
 				)
 			}
 		}
-		one := fmt.Sprintf(a.T("%d de %d (%d%%)"), mv.OneUse, mv.Total, int(math.Round(float64(mv.OneUse)*100/float64(max(mv.Total, 1)))))
-		avg := "—"
-		if mv.AvgUses > 0 {
-			avg = a.decimal(mv.AvgUses)
+		pct := func(v *view.MapView) int {
+			return int(math.Round(float64(v.OneUse) * 100 / float64(max(v.Total, 1))))
 		}
+		avgOf := func(v *view.MapView) string {
+			if v.AvgUses > 0 {
+				return a.decimal(v.AvgUses)
+			}
+			return "—"
+		}
+		one := line(a.T("Mata em 1 uso"), fmt.Sprintf(a.T("%d de %d (%d%%)"), mv.OneUse, mv.Total, pct(mv)))
+		avg := line(a.T("Usos p/ matar, média do mapa"), avgOf(mv))
+		ws := []layout.Widget{}
+		if cv != nil {
+			// "now -> compared", green when better, as the Alvo tab does.
+			arrow := func(label, now string, then string, c color.NRGBA) layout.Widget {
+				return func(gtx C) D {
+					return layout.Flex{}.Layout(gtx,
+						layout.Flexed(1, T(th, label).C(ColLabel).W()),
+						layout.Rigid(Row(4, B(th, now).W(), T(th, "→").C(ColMuted).W(), B(th, then).C(c).W())),
+					)
+				}
+			}
+			ws = append(ws, T(th, a.compareSummary()).Sz(SmallText).C(ColCompare).W())
+			one = arrow(a.T("Mata em 1 uso"), fmt.Sprintf("%d (%d%%)", mv.OneUse, pct(mv)), fmt.Sprintf("%d (%d%%)", cv.OneUse, pct(cv)),
+				betterColor(float64(mv.OneUse), float64(cv.OneUse), false))
+			avg = arrow(a.T("Usos p/ matar, média do mapa"), avgOf(mv), avgOf(cv),
+				betterColor(math.Round(mv.AvgUses*10), math.Round(cv.AvgUses*10), true))
+		} else if comparing {
+			ws = append(ws, T(th, a.compareSummary()+" · "+a.T("Calculando…")).Sz(SmallText).C(ColCompare).W())
+		}
+		ws = append(ws, one, avg)
 		return Box{Bg: ColHover, Line: ColSelect, Radius: 3, Pad: Inset(5, 8, 5, 8)}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return Col(2, line(a.T("Mata em 1 uso"), one), line(a.T("Usos p/ matar, média do mapa"), avg))(gtx)
+			return Col(2, ws...)(gtx)
 		})
 	}
 	sorts := func(gtx C) D {
 		ws := []layout.Widget{T(th, a.T("Ordenar:")).C(ColLabel).W()}
-		for i, l := range []string{"Usos p/ matar", "Dano", "Quantidade"} {
+		labels := []string{"Usos p/ matar", "Dano", "Quantidade"}
+		if comparing {
+			labels = append(labels, "Ganho")
+		}
+		for i, l := range labels {
 			i, l := i, l
-			by := []string{view.MapSortUses, view.MapSortDamage, view.MapSortCount}[i]
-			on := s.sortBy == by || s.sortBy == "" && i == 0
+			by := sortKeys[i]
+			on := s.sortBy == by || (s.sortBy == "" || s.sortBy == view.MapSortGain && !comparing) && i == 0
 			ws = append(ws, func(gtx C) D { return Button{Label: a.T(l), Down: on}.Layout(gtx, th, &s.sorts[i]) })
 		}
 		return Row(6, ws...)(gtx)
@@ -270,21 +346,24 @@ func (a *App) mapPanel(gtx C) D {
 						return D{Size: image.Pt(gtx.Constraints.Max.X, 1)}
 					})
 				}
-				ws = append(ws, func(gtx C) D { return a.mapRow(gtx, r, s.rows[r.ID]) })
+				c := cmpRow[r.ID]
+				ws = append(ws, func(gtx C) D { return a.mapRow(gtx, r, c, s.rows[r.ID]) })
 			}
 			return Col(0, ws...)(gtx)
 		})
 	}
 	ws := []layout.Widget{head, summary, sorts, list}
-	if !fresh {
+	if !fresh || !cfresh && cv != nil {
 		ws = append(ws, T(th, a.T("Calculando…")).Sz(SmallText).C(ColMuted).W())
 	}
 	ws = append(ws, T(th, a.T("Dano esperado por uso com a habilidade principal, com os buffs e o elemento do build. Clique num monstro para ele virar o alvo. Monstros e quantidades: Navegação do cliente LATAM.")).Sz(SmallText).C(ColMuted).Wrapping().W())
 	return Col(6, ws...)(gtx)
 }
 
-// mapRow is one monster of the map list.
-func (a *App) mapRow(gtx C, r view.MapRow, cl *widget.Clickable) D {
+// mapRow is one monster of the map list; with the equipment comparison
+// (c, the same monster for the compared build) the damage shows the gain
+// and the uses to kill "now -> compared" when they change.
+func (a *App) mapRow(gtx C, r view.MapRow, c *view.MapRow, cl *widget.Clickable) D {
 	th := a.Th
 	return cl.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -312,10 +391,13 @@ func (a *App) mapRow(gtx C, r view.MapRow, cl *widget.Clickable) D {
 					T(th, a.T("sem atributos: clique para buscar no Divine Pride")).Sz(SmallText).C(ColMuted).Lines(1).W(),
 				}
 			} else {
-				damage = Row(3,
-					B(th, view.FmtInt(int64(math.Round(r.Expected)))).C(ColTitleText).W(),
-					T(th, a.T("por uso")).Sz(SmallText).C(ColMuted).W(),
-				)
+				unit := T(th, a.T("por uso")).Sz(SmallText).C(ColMuted).W()
+				if c != nil {
+					// The colour says up or down: no arrow, the name keeps its room.
+					g := strings.TrimPrefix(strings.TrimPrefix(gainText(math.Round(r.Expected), math.Round(c.Expected), a.Lang), "▲ "), "▼ ")
+					unit = B(th, g).Sz(SmallText).C(betterColor(math.Round(r.Expected), math.Round(c.Expected), false)).W()
+				}
+				damage = Row(3, B(th, view.FmtInt(int64(math.Round(r.Expected)))).C(ColTitleText).W(), unit)
 				fill, ink := elementTint(r.Element)
 				dot := T(th, "·").Sz(SmallText).C(ColMuted).W()
 				info := Row(4,
@@ -330,6 +412,13 @@ func (a *App) mapRow(gtx C, r view.MapRow, cl *widget.Clickable) D {
 					uses, usesCol = a.T("mata em 1 uso"), ColUp
 				case r.Uses > 1:
 					uses, usesCol = fmt.Sprintf(a.T("mata em %d usos"), r.Uses), ColText
+				}
+				if c != nil && c.Uses != r.Uses && r.Uses > 0 && c.Uses > 0 {
+					uses = fmt.Sprintf(a.T("mata em %d → %d usos"), r.Uses, c.Uses)
+					if c.Uses == 1 {
+						uses = fmt.Sprintf(a.T("mata em %d → 1 uso"), r.Uses)
+					}
+					usesCol = betterColor(float64(r.Uses), float64(c.Uses), true)
 				}
 				kill := Row(4,
 					B(th, uses).Sz(SmallText).C(usesCol).W(), dot,

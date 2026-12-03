@@ -264,6 +264,7 @@ const (
 	MapSortUses   = "uses"
 	MapSortDamage = "damage"
 	MapSortCount  = "count"
+	MapSortGain   = "gain" // SortMapRowsByGain
 )
 
 // SortMapRows orders the rows: fewest uses to kill first (then the most
@@ -295,5 +296,30 @@ func SortMapRows(rows []MapRow, by string) {
 			return au < bu
 		}
 		return a.Expected > b.Expected
+	})
+}
+
+// SortMapRowsByGain orders the rows by how much more damage the other map
+// view (the equipment comparison's) does to each monster, the biggest
+// gain first. Monsters without data go last.
+func SortMapRowsByGain(rows []MapRow, other *MapView) {
+	cmp := map[int]float64{}
+	if other != nil {
+		for _, r := range other.Rows {
+			cmp[r.ID] = r.Expected
+		}
+	}
+	gain := func(r MapRow) float64 {
+		if r.Expected <= 0 {
+			return math.Inf(-1)
+		}
+		return cmp[r.ID] / r.Expected
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if a.NoData != b.NoData {
+			return b.NoData
+		}
+		return gain(a) > gain(b)
 	})
 }

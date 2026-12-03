@@ -64,3 +64,51 @@ func TestFitSprite(t *testing.T) {
 		}
 	}
 }
+
+// With a piece in comparison the Mapa tab also lists the map for the
+// compared build, and can sort by the gain.
+func TestResumoMapCompare(t *testing.T) {
+	h := newHarness(t)
+	a := h.a
+	if a.V.MapOfTarget(21539) == "" {
+		t.Skip("catalog without maps")
+	}
+	a.Edit(func(b *calc.Build) {
+		b.Target = 21539
+		if b.Equip == nil {
+			b.Equip = map[string]calc.Equip{}
+		}
+		b.Equip[calc.Weapon] = calc.Equip{Item: 1201} // Faca
+	})
+	h.waitReady()
+	a.openCompare(calc.Weapon)
+	a.editSet(a.V.SwapAt(a.editBuild(), calc.Weapon, 1201, 10, 0))
+	a.mapTab.tab = tabMapa
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		h.frame()
+		_, fresh := a.mapView()
+		cv, cfresh := a.mapCompare()
+		if fresh && cfresh && cv != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	mv, _ := a.mapView()
+	cv, _ := a.mapCompare()
+	if mv == nil || cv == nil || cv.Code != mv.Code || len(cv.Rows) != len(mv.Rows) {
+		t.Fatalf("map %+v, compared %+v", mv, cv)
+	}
+	a.mapTab.sorts[3].Click() // Ganho
+	h.frame()
+	if a.mapTab.sortBy != "gain" {
+		t.Errorf("sort %q after Ganho", a.mapTab.sortBy)
+	}
+	// Taken out of comparison: no compared list, and Ganho falls back.
+	a.ecmp.open, a.ecmp.over = nil, nil
+	a.markCompare()
+	h.frame()
+	if cv, _ := a.mapCompare(); cv != nil {
+		t.Error("compared list without a comparison")
+	}
+}
