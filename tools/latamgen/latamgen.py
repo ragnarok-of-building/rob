@@ -22,6 +22,10 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'tmp', 'latam-ro-calc')
 JOBS = os.path.join(SRC, 'src', 'app', 'jobs')
 OUT = os.path.join(ROOT, 'internal', 'calc', 'latam_gen.go')
+PHASE_OUT = os.path.join(ROOT, 'internal', 'calc', 'latam_phase_gen.go')
+# The next server phase (calc.PhaseKRO2212): kRO's 21/12/2022 rebalance.
+PHASE = 'PhaseKRO2212'
+PHASE_TIMES = (('vct', 'Cast'), ('fct', 'Fixed'), ('acd', 'After'), ('cd', 'Cooldown'))
 REPORT = os.path.join(ROOT, 'tools', 'latamgen', 'REPORT.md')
 
 # Class files whose name doesn't match the client's English job name.
@@ -129,6 +133,17 @@ def main():
 
     gen, report, states, helpers, choices = [], [], {}, [], {}
     rb = Rebalance(SRC)
+    rb26 = Rebalance(SRC, '2026')
+    # What the next phase changes: the formulas that differ from the 2022
+    # bundle, and the times that differ from its reference.
+    phase_formula = {n for n, p in rb26.patches.items() if p != rb.patches.get(n)}
+    phase_times = {}
+    for n, r26 in rb26.reference.items():
+        r22 = rb.reference.get(n, {})
+        changed = {k: r26[k] for k, _ in PHASE_TIMES if k in r26 and r26[k] != r22.get(k)}
+        if changed:
+            phase_times[n] = changed
+    phase_gen, phase_states, code_by_name = [], {}, {}
     all_defs = {}
     rctx = RebalanceCtx(SRC)
     patched_count = 0
@@ -161,11 +176,12 @@ def main():
             if patched is not None:
                 patched_count += 1
                 f = patched
-            todo.append((name, f))
-        for name, f in rb.extra_skills(stem, {n for n, _ in todo}):
+            todo.append((name, f, rb26.apply(name, top_fields(e)) if name in phase_formula else None))
+        extra26 = dict(rb26.extra_skills(stem, {n for n, _, _ in todo}))
+        for name, f in rb.extra_skills(stem, {n for n, _, _ in todo}):
             patched_count += 1
-            todo.append((name, f))
-        for name, f in todo:
+            todo.append((name, f, extra26.get(name) if name in phase_formula else None))
+        for name, f, f26 in todo:
             code = SKILL_ALIASES.get(name)
             if not code:
                 exact = [s for s in candidates if norm(s['name'].get('en')) == norm(name)]
@@ -195,6 +211,18 @@ def main():
                 stats['ok'] += 1
             for jc in codes:
                 gen.append(f'\tregJob({go_str(jc)}, {lit})')
+            code_by_name.setdefault(name, code)
+            if f26 is not None:
+                try:
+                    lit26, notes26 = build_literal(code, name, f26, fctx, rctx)
+                except (Unsupported, IndexError, KeyError, ValueError) as ex:
+                    report.append(f'- {stem} · **{name}** ({code}): next phase not translated: {type(ex).__name__} {ex}')
+                    continue
+                for jc in codes:
+                    phase_gen.append(f'\tregPhase({PHASE}, {go_str(jc)}, {lit26})')
+                    st = phase_states.setdefault(jc, {'toggle': set(), 'level': set()})
+                    for kind, vals in notes26['states'].items():
+                        st[kind].update(vals)
         helpers.extend(fctx.go)
         fctx.go = []
         for group, names in fctx.choices.items():
@@ -208,6 +236,7 @@ def main():
 
     helpers.extend(rctx.go)
     write_go(gen, states, skills, helpers, choices, all_defs)
+    write_phase_go(phase_gen, phase_states, states, phase_times, code_by_name, skills, all_defs, report)
     with open(REPORT, 'w', encoding='utf-8') as fh:
         fh.write('# latamgen report\n\n')
         fh.write(f'Translated: {stats["ok"]} · partial: {stats["partial"]} · not translated: {stats["skipped"]}\n\n')
@@ -316,6 +345,68 @@ def build_literal(code, name, f, fctx=None, rctx=None):
         notes['partial'] = (notes['partial'] + '; ' if notes['partial'] else '') + 'not simulated: ' + ', '.join(extra)
         parts.append(f'Partial: {go_str(", ".join(extra))}')
     return '&SkillFormula{\n\t\t' + ',\n\t\t'.join(parts) + ',\n\t}', notes
+
+
+def state_opts(names, levels, defs, en_to_pt):
+    """StateOption literals for state names (levels: those with a level)."""
+    opts = []
+    for name in sorted(names):
+        label, ch = defs.get(name, (None, None))
+        if label is None or label == name:
+            label = en_to_pt.get(norm(name), name.strip('_').replace('_', ' '))
+        if ch:
+            cs = ', '.join('{' + go_str(v) + ', ' + go_str(l) + '}' for v, l in ch)
+            opts.append(f'{{Key: stateKey({go_str(name)}), Label: {go_str(label)}, Choices: [][2]string{{{cs}}}}}')
+        elif name in levels:
+            opts.append(f'{{Key: stateKey({go_str(name)}), Label: {go_str(label)}, Choices: levelChoices(10)}}')
+        else:
+            opts.append(f'{{Key: stateKey({go_str(name)}), Label: {go_str(label)}}}')
+    return opts
+
+
+def go_time(t):
+    """A reference timing as a calc.TimeSpec literal."""
+    if isinstance(t, (int, float)):
+        return f'&TimeSpec{{Base: {float(t)!r}}}'
+    if isinstance(t, list):
+        return '&TimeSpec{Levels: []float64{' + ', '.join(repr(float(v)) for v in t) + '}}'
+    return f'&TimeSpec{{Base: {float(t["base"])!r}, PerLv: {float(t["perLevel"])!r}}}'
+
+
+def write_phase_go(gen, phase_states, states, phase_times, code_by_name, skills, defs, report):
+    en_to_pt = {norm(s['name'].get('en')): s['name'].get('pt') or s['name'].get('en') for s in skills.values()}
+    lines = [
+        '// Code generated by tools/latamgen from latam-ro-calc; DO NOT EDIT.',
+        '//',
+        '// The next server phase (PhaseKRO2212): the skill formulas and times of',
+        "// kRO's 21/12/2022 rebalance that differ from the 2022 one LATAM runs,",
+        "// from latam-ro-calc's REBALANCE_2026_PATCHES and",
+        '// rebalance-2026-reference.ts (Copyright (c) 2026 Adson Leal, MIT',
+        '// License, https://github.com/adsonpleal/latam-ro-calc), translated to Go.',
+        '',
+        'package calc',
+        '',
+        'func init() {',
+    ]
+    lines.extend(gen)
+    for jc in sorted(phase_states):
+        have = states.get(jc, {'toggle': set(), 'level': set()})
+        st = phase_states[jc]
+        new = (st['toggle'] | st['level']) - (have['toggle'] | have['level'])
+        if new:
+            opts = state_opts(new, st['level'], defs, en_to_pt)
+            lines.append(f'\tregPhaseStates({PHASE}, {go_str(jc)}, []StateOption{{\n\t\t' + ',\n\t\t'.join(opts) + ',\n\t})')
+    for name in sorted(phase_times):
+        code = code_by_name.get(name)
+        if not code:
+            report.append(f'- **{name}**: next phase times not mapped (skill not found)')
+            continue
+        fields = ', '.join(f'{go}: {go_time(phase_times[name][k])}' for k, go in PHASE_TIMES if k in phase_times[name])
+        lines.append(f'\tregPhaseTiming({PHASE}, {go_str(code)}, PhaseTiming{{{fields}}}) // {name}')
+    lines.append('}')
+    with open(PHASE_OUT, 'w', encoding='utf-8') as fh:
+        fh.write('\n'.join(lines) + '\n')
+    print(f'next phase: {len(gen)} formulas, {len(phase_times)} timings -> {PHASE_OUT}')
 
 
 def write_go(gen, states, skills, helpers, choices, defs):

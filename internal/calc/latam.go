@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -204,6 +205,7 @@ type SkillFormula struct {
 	Stack         [2]int                  // min,max stacks when the skill uses them
 	Partial       string                  // parts of the skill not simulated
 	Rebalanced    bool                    // formula from the 2022 rebalance (LATAM "current")
+	Phase         string                  // the phase whose formula this is ("" = LATAM's)
 	Variant       string                  // label of this variant ("Calafrio", "Explosão"...)
 	Alts          []*SkillFormula         // further variants of the same skill
 	Source        string                  // "" = latam-ro-calc; "bROWiki" when corrected from it
@@ -296,13 +298,19 @@ func levelChoices(n int) [][2]string {
 	return out
 }
 
-// FormulaFor finds the LATAM formula for a skill as used by a job: the
-// job's own class file first, then its ancestors' (a Dragon Knight's Dragon
-// Breath is not a Rune Knight's).
-func FormulaFor(c *gamedata.Catalog, jobID int, code string) *SkillFormula {
+// FormulaFor finds the formula for a skill as used by a job on a phase
+// ("" = LATAM): the job's own class file first, then its ancestors' (a
+// Dragon Knight's Dragon Breath is not a Rune Knight's); at each, the
+// phase's formula when it changes the skill.
+func FormulaFor(c *gamedata.Catalog, phase string, jobID int, code string) *SkillFormula {
 	chain := c.Chain(jobID)
 	for i := len(chain) - 1; i >= 0; i-- {
 		if j := c.Jobs[chain[i]]; j != nil {
+			if phase != "" {
+				if f := phaseByJob[phase][j.Code][code]; f != nil {
+					return f
+				}
+			}
 			if f := latamByJob[j.Code][code]; f != nil {
 				return f
 			}
@@ -311,8 +319,9 @@ func FormulaFor(c *gamedata.Catalog, jobID int, code string) *SkillFormula {
 	return nil
 }
 
-// StatesFor lists the state selectors for a job and its ancestors.
-func StatesFor(c *gamedata.Catalog, jobID int) []StateOption {
+// StatesFor lists the state selectors for a job and its ancestors on a
+// phase (its formulas may ask for more).
+func StatesFor(c *gamedata.Catalog, phase string, jobID int) []StateOption {
 	var out []StateOption
 	seen := map[string]bool{}
 	chain := c.Chain(jobID)
@@ -321,7 +330,11 @@ func StatesFor(c *gamedata.Catalog, jobID int) []StateOption {
 		if j == nil {
 			continue
 		}
-		for _, o := range latamStates[j.Code] {
+		opts := latamStates[j.Code]
+		if phase != "" {
+			opts = append(slices.Clone(opts), phaseStates[phase][j.Code]...)
+		}
+		for _, o := range opts {
 			if !seen[o.Key] {
 				seen[o.Key] = true
 				out = append(out, o)

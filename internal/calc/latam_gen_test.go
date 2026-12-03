@@ -24,7 +24,7 @@ func TestGeneratedMagusRatios(t *testing.T) {
 		{"AG_CRYSTAL_IMPACT", 5, 6750},
 	}
 	for _, c := range cases {
-		f := FormulaFor(magusCatalog(), 4255, c.code)
+		f := FormulaFor(magusCatalog(), "", 4255, c.code)
 		if f == nil {
 			t.Errorf("%s: no generated formula", c.code)
 			continue
@@ -111,10 +111,10 @@ func TestGeneratedRebalanceTimingObjects(t *testing.T) {
 	in := func(lv int) FormulaInput {
 		return FormulaInput{Lv: lv, BaseLv: 100, Catalog: c, States: map[string]int{}, Learned: map[int]int{}}
 	}
-	if f := FormulaFor(c, 4252, "DK_SERVANTWEAPON"); f == nil || f.Ratio(in(1)) != 900 || f.Ratio(in(5)) != 2500 {
+	if f := FormulaFor(c, "", 4252, "DK_SERVANTWEAPON"); f == nil || f.Ratio(in(1)) != 900 || f.Ratio(in(5)) != 2500 {
 		t.Errorf("Servant Weapon: %v", f)
 	}
-	jfn := FormulaFor(c, 4307, "HN_JACK_FROST_NOVA")
+	jfn := FormulaFor(c, "", 4307, "HN_JACK_FROST_NOVA")
 	if jfn == nil {
 		t.Fatal("Jack Frost Nova: no formula")
 	}

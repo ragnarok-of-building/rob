@@ -24,6 +24,8 @@ type damageView struct {
 	Atk         calc.AttackChoice
 	Ratio       int
 	RatioSource string // "fórmula LATAM", "descrição", "manual", "ataque básico", "não encontrado"
+	// RatioPhase: the formula is the build's phase's, not LATAM's.
+	RatioPhase  bool
 	Hits        int
 	ElementName string
 	Variants    []string // labels when the skill has several damage lines
@@ -147,7 +149,7 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 	sk := c.Skills[b.Atk.Skill]
 	var formula *calc.SkillFormula
 	if sk != nil {
-		formula = calc.FormulaFor(c, b.Job, sk.Code)
+		formula = calc.FormulaFor(c, b.Phase, b.Job, sk.Code)
 		if vs := formula.Variants(); len(vs) > 1 {
 			for _, f := range vs {
 				v.Variants = append(v.Variants, f.Variant)
@@ -176,6 +178,7 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 	case formula != nil:
 		atk.Formula, atk.Input = formula, in
 		v.Ratio, v.RatioSource = int(formula.Ratio(in)), "fórmula LATAM"
+		v.RatioPhase = formula.Phase != ""
 		if formula.Source != "" {
 			v.RatioSource = "fórmula " + formula.Source
 		}

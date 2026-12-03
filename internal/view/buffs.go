@@ -114,7 +114,7 @@ func buffsWindow(b calc.Build, c *gamedata.Catalog, l string) buffsView {
 		v.Active = append(v.Active, stateValue(it, b))
 	}
 	// Formula states (auras, stances... that only change skill formulas).
-	for _, o := range calc.StatesFor(c, b.Job) {
+	for _, o := range calc.StatesFor(c, b.Phase, b.Job) {
 		if seen[o.Key] {
 			continue
 		}

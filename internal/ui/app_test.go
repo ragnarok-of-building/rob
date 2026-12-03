@@ -109,7 +109,7 @@ func TestStatPlus(t *testing.T) {
 	h := newHarness(t)
 	before := h.a.Build().Stats[0]
 	// FOR's "+" in the attributes card (single window).
-	h.click(304, 196)
+	h.click(304, 217) // under the Servidor row
 	if got := h.a.Build().Stats[0]; got != before+1 {
 		t.Fatalf("FOR %d -> %d, want +1", before, got)
 	}
@@ -247,7 +247,7 @@ func TestSelectPick(t *testing.T) {
 func TestStatTyped(t *testing.T) {
 	h := newHarness(t)
 	in := &h.a.status.stat[0]
-	h.click(226, 196) // FOR's box (single window)
+	h.click(226, 217) // FOR's box (single window, under the Servidor row)
 	if !in.focused {
 		t.Fatal("FOR's box did not take the focus")
 	}

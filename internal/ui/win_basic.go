@@ -294,7 +294,7 @@ func (a *App) basicBody(gtx C) D {
 			a.Desk.OpenPopup(&s.classDD)
 		}
 	}
-	nameRow := func(gtx C) D {
+	nameBtn := func(gtx C) D {
 		d := s.classBtn.Layout(gtx, func(gtx C) D {
 			d := Row(4,
 				func(gtx C) D { return a.Icons.Icon(gtx, view.JobIcon(b.Job), 25) },
@@ -311,6 +311,10 @@ func (a *App) basicBody(gtx C) D {
 		s.classDD.OnClose = func() { s.newMode = false }
 		return d
 	}
+	nameRow := nameBtn
+	if tag := a.phaseTag(b); tag != nil { // PRÉVIA 260/55 after the class
+		nameRow = Row(8, nameBtn, tag)
+	}
 	pct := func(x, m int) int {
 		if m <= 0 {
 			return 100
@@ -318,8 +322,11 @@ func (a *App) basicBody(gtx C) D {
 		return x * 100 / m
 	}
 	r := v.R
-	kids := []layout.Widget{
-		nameRow,
+	kids := []layout.Widget{nameRow}
+	if w := a.phaseRow(v); w != nil {
+		kids = append(kids, w)
+	}
+	kids = append(kids,
 		func(gtx C) D {
 			s.base.Compact, s.base.SelectOnFocus = true, true
 			s.joblv.Compact, s.joblv.SelectOnFocus = true, true
@@ -345,7 +352,7 @@ func (a *App) basicBody(gtx C) D {
 		},
 		func(gtx C) D { return Bar(gtx, th, 100, BarHP[0], BarHP[1], fmt.Sprintf("HP %d / %d", r.HP, r.HP)) },
 		func(gtx C) D { return Bar(gtx, th, 100, BarSP[0], BarSP[1], fmt.Sprintf("SP %d / %d", r.SP, r.SP)) },
-	}
+	)
 	if v.Job != nil && v.Job.Fourth {
 		kids = append(kids, func(gtx C) D { return Bar(gtx, th, 100, BarAP[0], BarAP[1], fmt.Sprintf("AP %d", r.AP)) })
 	}
@@ -385,7 +392,7 @@ func (a *App) classList(gtx C, v view.BuildView) D {
 			jid := id
 			if fresh {
 				s.newMode = false
-				a.OpenBuild(a.V.NewBuild(jid))
+				a.OpenBuild(a.V.NewBuildIn(jid, v.Build.Phase))
 				continue
 			}
 			a.Edit(func(b *calc.Build) {

@@ -129,6 +129,9 @@ type Build struct {
 	// Pet: its egg item ID (0 = none) and intimacy, 0-1000.
 	Pet         int `json:"p,omitempty"`
 	PetIntimacy int `json:"pi,omitempty"`
+	// Phase is the server stage the build is simulated on ("" = LATAM as
+	// it is; PhaseKRO2212 = the next one, a preview).
+	Phase string `json:"ph,omitempty"`
 }
 
 // Clone copies the build's maps (Normalize and Compute write to them), so
@@ -173,6 +176,7 @@ type Result struct {
 	MaxTrait    int
 	MaxBaseLv   int
 	MaxJobLv    int
+	Phase       string // the build's (Build.Phase)
 
 	HP, SP, AP          int
 	StatusATK, EquipATK int // ATK shown as "StatusATK + EquipATK"
@@ -227,10 +231,10 @@ type Result struct {
 // to remove because the class cannot equip it.
 func Normalize(b *Build, c *gamedata.Catalog) (notes []string) {
 	j := c.Jobs[b.Job]
-	maxBase, maxJob := 99, 50
-	if j != nil && j.MaxBaseLv > 0 {
-		maxBase, maxJob = j.MaxBaseLv, j.MaxJobLv
+	if PhaseByID(b.Phase) == nil {
+		b.Phase = ""
 	}
+	maxBase, maxJob := levelCaps(j, b.Phase)
 	b.BaseLv = clamp(b.BaseLv, 1, maxBase)
 	b.JobLv = clamp(b.JobLv, 1, maxJob)
 	normalizeBuffs(b)
@@ -361,7 +365,7 @@ func Normalize(b *Build, c *gamedata.Catalog) (notes []string) {
 	// class's own buffs (which share their keys).
 	allowed := map[string]bool{}
 	top := map[string]int{} // highest choice of each state (10 when it lists none above)
-	for _, o := range StatesFor(c, b.Job) {
+	for _, o := range StatesFor(c, b.Phase, b.Job) {
 		allowed[o.Key] = true
 		top[o.Key] = 10
 		for _, ch := range o.Choices {
@@ -653,7 +657,8 @@ func Compute(b Build, c *gamedata.Catalog) Result {
 	}
 	// LATAM caps traits at 100 (confirmed in game, 2026-11); rAthena now uses 110.
 	r.MaxStat, r.MaxTrait = maxStat(j), 100
-	r.MaxBaseLv, r.MaxJobLv = j.MaxBaseLv, j.MaxJobLv
+	r.MaxBaseLv, r.MaxJobLv = levelCaps(j, b.Phase)
+	r.Phase = b.Phase
 	if !j.HasStats() {
 		r.Warnings = append(r.Warnings, "tabelas do rAthena ausentes: rode go run ./cmd/fetchrathena e o import")
 	}

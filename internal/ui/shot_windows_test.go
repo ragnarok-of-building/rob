@@ -149,3 +149,40 @@ func TestShotsReplay(t *testing.T) {
 		t.Error("the build was not saved")
 	}
 }
+
+// TestShotsPhase renders the server phase: the selector, the preview
+// banner with what changes, and the comparison with LATAM.
+func TestShotsPhase(t *testing.T) {
+	if os.Getenv("RO_SHOTS") == "" {
+		t.Skip("set RO_SHOTS to a folder")
+	}
+	h := newHarness(t)
+	a := h.a
+	a.SetBuild(a.V.NewBuild(4253)) // Meister
+	h.waitReady()
+	a.Edit(func(b *calc.Build) {
+		b.Target = 1039
+		b.Stats = [6]int{120, 100, 80, 1, 100, 1}
+		b.Skills = map[int]int{}
+		for _, s := range a.V.Catalog().Jobs[4253].Tree {
+			if sk := a.V.Catalog().Skills[s]; sk != nil {
+				b.Skills[s] = sk.MaxLv
+			}
+		}
+		b.Atk = calc.AttackChoice{Skill: 6003, Level: 5} // Laser Triplo
+	})
+	h.waitReady()
+	h.shot("p1-latam")
+	a.Desk.OpenPopup(&a.phase.sel.popup)
+	h.shot("p2-selector")
+	a.Desk.ClosePopup()
+	a.setPhase(calc.PhaseKRO2212)
+	h.waitReady()
+	a.phase.list.Open, a.phase.list.init = true, true
+	h.shot("p3-phase")
+	a.comparePhase("")
+	h.waitCompare()
+	h.shot("p4-compare")
+	a.Desk.Toggle(a.wDamage)
+	h.shot("p5-damage")
+}

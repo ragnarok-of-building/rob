@@ -493,9 +493,11 @@ func (a *App) resumoBody(gtx C) D {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				ws := []layout.Widget{
 					B(th, a.T("Resumo")).Sz(13).C(ColTitleText).W(),
-					label("Habilidade principal"), skillSel,
-					label("Alvo"), target,
 				}
+				if w := a.phaseBanner(v); w != nil {
+					ws = append(ws, w)
+				}
+				ws = append(ws, label("Habilidade principal"), skillSel, label("Alvo"), target)
 				if w := a.converterRow(d, &s.conv); w != nil {
 					ws = append(ws, w)
 				}

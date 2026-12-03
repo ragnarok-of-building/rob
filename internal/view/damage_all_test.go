@@ -35,7 +35,7 @@ func TestDamageWindowEverySkill(t *testing.T) {
 					continue
 				}
 				seen[skID] = true
-				f := calc.FormulaFor(c, jobID, sk.Code)
+				f := calc.FormulaFor(c, "", jobID, sk.Code)
 				if f == nil {
 					continue
 				}

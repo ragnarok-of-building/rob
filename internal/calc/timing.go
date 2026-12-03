@@ -53,6 +53,17 @@ func AttackTiming(r Result, c *gamedata.Catalog, skillID, lv int) Timing {
 	if cd, ok := latamCooldown[sk.Code]; ok {
 		cooldown = cd
 	}
+	// A later phase's own times, where they changed.
+	if pt, ok := phaseTimings[r.Phase][sk.Code]; ok && r.Phase != "" {
+		for _, x := range []struct {
+			spec *TimeSpec
+			ms   *int
+		}{{pt.Cast, &cast}, {pt.Fixed, &fixed}, {pt.After, &after}, {pt.Cooldown, &cooldown}} {
+			if x.spec != nil {
+				*x.ms = x.spec.Ms(lv)
+			}
+		}
+	}
 	perSkill := func(name string) int {
 		n := 0
 		for k, v := range r.Extra {
