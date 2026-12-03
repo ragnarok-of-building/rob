@@ -118,6 +118,12 @@ PASSIVE_ALIASES = {('Genetic', 'Sword Mastery'): 'GN_TRAINING_SWORD'}
 BUFF_NAME_ALIASES = {
     'Gentle Touch - Opposite': 'SR_GENTLETOUCH_CHANGE', 'Gentle Touch - Alive': 'SR_GENTLETOUCH_REVITALIZE',
 }
+# Bonuses the simulator gives some other way, by (buff, latam-ro-calc key).
+# Calamity Gale's "range: 350" is latam-ro-calc's Ilimitar Nv5 (100 + 50/Nv),
+# given instead of it; in the game (rAthena status.cpp, SC_CALAMITYGALE) the
+# buff starts Ilimitar Nv5 itself, which unlimit.go turns on (+250%, as the
+# Windhawk replay measured), so the 350 would count it twice.
+BUFF_BONUS_ELSEWHERE = {('Calamity Gale', 'range')}
 PASSIVE_NAME_ALIASES = {
     'Musical Lesson': 'BA_MUSICALLESSON', 'Dancing Lesson': 'DC_DANCINGLESSON', 'Wug Teeth': 'RA_TOOTHOFWUG',
     'Adv Book': 'SA_ADVANCEDBOOK', 'Plagiarism': 'RG_PLAGIARISM', 'Iron Hand': 'MO_IRONHAND', 'Dodge': 'MO_DODGE',
@@ -238,6 +244,8 @@ def main():
                 for v, lab, pairs, var, val in opts:
                     parts = []
                     for k, expr in pairs:
+                        if (name, k) in BUFF_BONUS_ELSEWHERE:
+                            continue
                         n = ev(expr, var, val)
                         if mastery and k == 'atk' and n is not None:
                             sc = f'bonus bMasteryAtk,{n};'

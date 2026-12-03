@@ -403,6 +403,7 @@ func Normalize(b *Build, c *gamedata.Catalog) (notes []string) {
 			at.States[k] = clamp(v, 0, max(10, top[k]))
 		}
 	}
+	calamityUnlimit(at.States)
 	if n := keepMaxOverthrust(at.States); n != "" {
 		notes = append(notes, n)
 	}

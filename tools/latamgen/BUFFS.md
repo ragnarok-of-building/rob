@@ -1,6 +1,6 @@
 # Class buffs (buffgen)
 
-Buffs with bonuses: 54 · with at least one computed bonus: 39
+Buffs with bonuses: 54 · with at least one computed bonus: 38
 
 Bonuses the simulator does not compute (kept out):
 
