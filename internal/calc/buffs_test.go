@@ -18,7 +18,8 @@ func init() {
 	for _, n := range strings.Fields(`bStr bAgi bVit bInt bDex bLuk bAllStats bPow bSta bWis bSpl bCon bCrt
 		bHit bFlee bCritical bCRate bHPlus bCritAtkRate bAspd bAspdRate bAspdFixed bAtk bBaseAtk bMatk bPAtk bSMatk bDef bMdef
 		bRes bMRes bMaxHPrate bMaxSPrate bAtkRate bMatkRate bShortAtkRate bLongAtkRate
-		bIgnoreDefRaceRate bIgnoreMdefRaceRate bIgnoreResRaceRate bIgnoreMresRaceRate bAddRace bAddEle bMagicAddEle bMagicAtkEle`) {
+		bIgnoreDefRaceRate bIgnoreMdefRaceRate bIgnoreResRaceRate bIgnoreMresRaceRate bAddRace bAddEle bMagicAddEle bMagicAtkEle
+		bVariableCastrate bDelayrate`) {
 		buffBonusNames[n] = true
 	}
 }
@@ -360,5 +361,30 @@ func TestSpiritSpheresAreMasteryATK(t *testing.T) {
 				t.Errorf("Shura spheres by default: %v", s.Atk.States)
 			}
 		}
+	}
+}
+
+// Poema de Bragi 10: Conjuração Variável −20% and Pós-Conjuração −30%,
+// added to the items' rates.
+func TestPoemOfBragi(t *testing.T) {
+	c := &gamedata.Catalog{Jobs: map[int]*gamedata.Job{0: {ID: 0, MaxBaseLv: 99, MaxJobLv: 10, Parent: -1,
+		BaseHP: make([]int, 99), BaseSP: make([]int, 99), JobBonus: make([][12]int, 11), BaseASPD: map[string]int{"Fist": 40}}}}
+	b := Build{Job: 0, BaseLv: 50, JobLv: 1, Stats: [6]int{1, 1, 1, 1, 1, 1}, Buffs: map[string]int{"poembragi": 10}}
+	Normalize(&b, c)
+	r := Compute(b, c)
+	if got := r.Bonuses["bVariableCastrate"]; got != -20 {
+		t.Errorf("bVariableCastrate %d, want -20", got)
+	}
+	if got := r.Bonuses["bDelayrate"]; got != -30 {
+		t.Errorf("bDelayrate %d, want -30", got)
+	}
+	if ci := r.Cast(); ci.ItemPct != 20 {
+		t.Errorf("cast reduction from bonuses %v%%, want 20%%", ci.ItemPct)
+	}
+	// One bard song at a time: Bragi and Assovio share the group.
+	b.Buffs["whistle"] = 10
+	Normalize(&b, c)
+	if b.Buffs["poembragi"] != 0 && b.Buffs["whistle"] != 0 {
+		t.Errorf("Bragi and Assovio both on: %v", b.Buffs)
 	}
 }
