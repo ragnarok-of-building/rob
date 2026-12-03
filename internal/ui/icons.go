@@ -5,6 +5,7 @@ import (
 	"context"
 	"image"
 	"image/png"
+	"strconv"
 	"sync"
 
 	"gioui.org/layout"
@@ -12,6 +13,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	xdraw "golang.org/x/image/draw"
 
 	"ragnarok-of-building/internal/view"
 )
@@ -21,6 +23,9 @@ import (
 type Icons struct {
 	Get        func(ctx context.Context, rel string) ([]byte, error) // a PNG (view.IconCache.Get)
 	Invalidate func()                                                // redraw when one arrives
+	// Mob draws a monster from the client's sprites (the web page); nil
+	// leaves monsters to their icons.
+	Mob func(ctx context.Context, id int) (*image.NRGBA, error)
 
 	mu      sync.Mutex
 	imgs    map[string]paint.ImageOp
@@ -153,4 +158,68 @@ func (ic *Icons) Icon(gtx C, rel string, size unit.Dp) D {
 	g.Constraints.Min, g.Constraints.Max = sz, sz
 	widget.Image{Src: img, Fit: widget.ScaleDown, Scale: 1}.Layout(g)
 	return D{Size: sz}
+}
+
+// Monster lays a monster, standing as the client draws it, in a
+// size×size dp box: shrunk to fit when bigger, doubled when it would fill
+// less than half of it. Without its sprite, its icon.
+func (ic *Icons) Monster(gtx C, id int, size unit.Dp) D {
+	if ic == nil || ic.Mob == nil {
+		return ic.Icon(gtx, view.MonsterIcon(id), size)
+	}
+	px := gtx.Dp(size)
+	sz := image.Pt(px, px)
+	rel := "mob/" + strconv.Itoa(id)
+	ic.mu.Lock()
+	k := fitKey{rel, px}
+	img, ok := ic.fitted[k]
+	if !ok {
+		src, loaded := ic.arts[rel]
+		switch {
+		case !loaded && !ic.pending[rel]:
+			ic.pending[rel] = true
+			go ic.loadMob(rel, id)
+		case src != nil:
+			img = paint.NewImageOp(fitSprite(src, px))
+			img.Filter = paint.FilterNearest // already at its size
+			ic.fitted[k], ok = img, true
+		}
+	}
+	ic.mu.Unlock()
+	if !ok {
+		return D{Size: sz}
+	}
+	st := op.Offset(sz.Sub(img.Size()).Div(2)).Push(gtx.Ops)
+	img.Add(gtx.Ops)
+	paint.PaintOp{}.Add(gtx.Ops)
+	st.Pop()
+	return D{Size: sz}
+}
+
+func (ic *Icons) loadMob(rel string, id int) {
+	ic.sem <- struct{}{}
+	defer func() { <-ic.sem }()
+	img, err := ic.Mob(context.Background(), id)
+	if err != nil {
+		img = nil
+	}
+	ic.mu.Lock()
+	ic.arts[rel] = img
+	delete(ic.pending, rel)
+	ic.mu.Unlock()
+	if ic.Invalidate != nil {
+		ic.Invalidate()
+	}
+}
+
+// fitSprite fits a sprite in px×px: shrunk smoothly when bigger, its
+// pixels doubled when it is under half the box (a Poring in the Alvo tab).
+func fitSprite(src *image.NRGBA, px int) image.Image {
+	b := src.Bounds()
+	if b.Dx() > 0 && b.Dy() > 0 && b.Dx()*2 <= px && b.Dy()*2 <= px {
+		dst := image.NewNRGBA(image.Rect(0, 0, b.Dx()*2, b.Dy()*2))
+		xdraw.NearestNeighbor.Scale(dst, dst.Rect, src, b, xdraw.Src, nil)
+		return dst
+	}
+	return fitArt(src, px)
 }

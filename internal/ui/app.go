@@ -101,6 +101,7 @@ type App struct {
 	items  itemsState
 	shell  shellState
 	about  aboutState
+	mapTab mapTabState
 	ba     baState
 	stats  statsState
 
@@ -371,6 +372,7 @@ func (a *App) Frame(gtx C) D {
 	a.updateTitles()
 	if ready {
 		a.refreshCompare()
+		a.refreshMap()
 	}
 	if !ready {
 		backdrop(gtx, gtx.Constraints.Max)

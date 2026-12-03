@@ -315,8 +315,13 @@ type Catalog struct {
 	// MonsterStubs are monsters rAthena knows only by ID (ID -> AegisName);
 	// their stats are fetched on demand (Divine Pride) and kept with AddMonster.
 	MonsterStubs map[int]string `json:"monsterStubs,omitempty"`
+	// Maps with monsters (the client's navigation list), sorted by code.
+	Maps []*Map `json:"maps,omitempty"`
+	// Entrances to them: maps without monsters and the maps they warp to.
+	MapGates []*MapGate `json:"mapGates,omitempty"`
 
 	extraMobs sync.Map // int -> *Monster, loaded at run time
+	maps      mapIndex
 
 	comboOnce sync.Once
 	comboIdx  map[int][]int // item ID -> indexes into Combos
