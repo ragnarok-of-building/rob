@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"ragnarok-of-building/internal/gamedata"
 	"ragnarok-of-building/internal/script"
 )
 
@@ -26,6 +27,35 @@ type BuffDef struct {
 	Max     int
 	// Script gives the bonuses for value v (> 0) as rAthena script.
 	Script func(v int, base [6]int) string
+}
+
+// SelfGroup holds the buffs only the caster gets (Concentrar): they count,
+// and the Buffs window shows them with the class's own skills, only for a
+// class whose skill tree has the skill.
+const SelfGroup = "Próprios"
+
+// LearnsSkill reports whether the skill is in the job's skill trees (its
+// own or an ancestor's).
+func LearnsSkill(c *gamedata.Catalog, jobID int, code string) bool {
+	if c == nil || code == "" {
+		return false
+	}
+	for _, s := range ChainSkills(c, jobID) {
+		if s.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+// dropForeignSelfBuffs removes the self buffs of skills the class does not
+// learn (an Archer's Concentrar kept on a build changed to another class).
+func dropForeignSelfBuffs(b *Build, c *gamedata.Catalog) {
+	for _, d := range Buffs {
+		if d.Group == SelfGroup && b.Buffs[d.Key] != 0 && !LearnsSkill(c, b.Job, d.Skill) {
+			delete(b.Buffs, d.Key)
+		}
+	}
 }
 
 func levels(n int) [][2]string {

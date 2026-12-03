@@ -1,6 +1,7 @@
 package view
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -142,6 +143,23 @@ func buffsWindow(b calc.Build, c *gamedata.Catalog, l string) buffsView {
 		}
 		v.Active = append(v.Active, stateValue(it, b))
 	}
+	// Self buffs (Concentrar) of the class's skill trees: with its own
+	// skills, kept in the Buffs map like the party buffs.
+	for _, d := range calc.Buffs {
+		if d.Group != calc.SelfGroup || !calc.LearnsSkill(c, b.Job, d.Skill) {
+			continue
+		}
+		it := buffItem{Key: d.Key, Label: tr(l, d.Label), Excl: d.Excl, Choices: d.Choices, Max: d.Max,
+			Value: b.Buffs[d.Key], ValueStr: strconv.Itoa(b.Buffs[d.Key])}
+		if s := byCode[d.Skill]; s != nil {
+			it.SkillID = s.ID
+			if n := s.Name.Get(l); n != "" {
+				it.Label = n
+			}
+		}
+		v.Active = append(v.Active, it)
+	}
+	sortBySkillTree(v.Active, c, b.Job)
 	for _, code := range calc.ClassPassiveSkills(c, b.Job) {
 		s := byCode[code]
 		if s == nil {
@@ -150,6 +168,24 @@ func buffsWindow(b calc.Build, c *gamedata.Catalog, l string) buffsView {
 		v.Passives = append(v.Passives, learnItem{SkillID: s.ID, Level: b.Skills[s.ID], Max: s.MaxLv, Label: s.Name.Get(l)})
 	}
 	return v
+}
+
+// sortBySkillTree puts the active skills in skill-tree order, the class's
+// own tree first, then its ancestors' (Falcão dos Ventos, Patrulheiro,
+// Atirador de Elite, Arqueiro); rows of no tree skill keep their order
+// after them.
+func sortBySkillTree(items []buffItem, c *gamedata.Catalog, job int) {
+	rank := map[int]int{}
+	for i, s := range calc.ChainSkills(c, job) {
+		rank[s.ID] = i
+	}
+	pos := func(it buffItem) int {
+		if r, ok := rank[it.SkillID]; ok && it.SkillID != 0 {
+			return r
+		}
+		return len(rank)
+	}
+	slices.SortStableFunc(items, func(a, b buffItem) int { return pos(a) - pos(b) })
 }
 
 func stateValue(it buffItem, b calc.Build) buffItem {
@@ -171,8 +207,8 @@ func buffGroups(b calc.Build, c *gamedata.Catalog, l string) []buffGroup {
 	}
 	var out []buffGroup
 	for _, d := range calc.Buffs {
-		if d.Skill != "" && own[d.Skill] {
-			continue // the class has it as its own buff (active skills above)
+		if d.Skill != "" && own[d.Skill] || d.Group == calc.SelfGroup {
+			continue // the class's own buff (active skills above), or not the class's
 		}
 		if len(out) == 0 || out[len(out)-1].Name != d.Group {
 			out = append(out, buffGroup{Name: d.Group, Open: d.Group == "Suporte"})
@@ -215,7 +251,7 @@ func buffGroups(b calc.Build, c *gamedata.Catalog, l string) []buffGroup {
 
 // stateSkillAlias: formula states whose latam-ro-calc name is not the
 // client's English skill name.
-var stateSkillAlias = map[string]string{"s_judge": "IQ_JUDGE"}
+var stateSkillAlias = map[string]string{"s_judge": "IQ_JUDGE", "s_unlimit": "RA_UNLIMIT"}
 
 // prefixSkill finds the class-tree skill whose English name starts like the
 // state's ("Third Exor Flame" -> "Third Exorcism Flame"): at least 8 letters.
