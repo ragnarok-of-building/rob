@@ -203,6 +203,12 @@ var Buffs = []BuffDef{
 		}
 		return fmt.Sprintf("bonus bAspdRate,%d;", a)
 	})},
+	// Poema de Bragi: Conjuração Variável −2%/Nv and Pós-Conjuração −3%/Nv
+	// (client; rAthena SC_POEMBRAGI val2/val3), added to the items' rates
+	// (skill.cpp: reduce_cast_rate, delay).
+	{Key: "poembragi", Skill: "BA_POEMBRAGI", Label: "Poema de Bragi", Group: "Músicos", Excl: "bard_song", Choices: levels(10), Script: perLevel(func(v int) string {
+		return fmt.Sprintf("bonus bVariableCastrate,%d; bonus bDelayrate,%d;", -2*v, -3*v)
+	})},
 	{Key: "appleidun", Skill: "BA_APPLEIDUN", Label: "Maçãs de Idun", Group: "Músicos", Excl: "bard_song", Choices: levels(10), Script: perLevel(func(v int) string {
 		h := 9 + v
 		if v == 10 {

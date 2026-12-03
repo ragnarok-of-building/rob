@@ -17,7 +17,7 @@ var efstBuffs = map[int]struct {
 	340: {"expiatio", 5}, 331: {"lauda_agnus", 4}, 332: {"lauda_ramus", 4}, 583: {"odin", 2},
 	1198: {"argutus_vita", 5}, 1199: {"argutus_telum", 5}, 1200: {"presens_acies", 5},
 	1201: {"competentia", 1}, 1227: {"religio", 1}, 1228: {"benedictum", 1},
-	70: {"whistle", 10}, 71: {"assassincross", 10}, 73: {"appleidun", 10},
+	70: {"whistle", 10}, 71: {"assassincross", 10}, 72: {"poembragi", 10}, 73: {"appleidun", 10},
 	74: {"humming", 10}, 76: {"fortunekiss", 10}, 77: {"serviceforyou", 10}, 80: {"drumbattle", 5},
 	442: {"rushwindmill", 105}, 447: {"moonlit", 17}, 715: {"frigg", 5}, 451: {"lerads", 105},
 	441: {"dancewithwug", 5}, 454: {"infinitehumming", 105},
