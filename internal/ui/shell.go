@@ -37,6 +37,9 @@ type shellState struct {
 	// weaponEle: the summary's "use the weapon's element" button.
 	weaponEle widget.Clickable
 	conv      [10]widget.Clickable // the summary's attack elements
+	// kofi: the footer's donation button, always on screen (the Sobre
+	// tab has the same link, but few open it).
+	kofi widget.Clickable
 }
 
 type shellTab struct {
@@ -293,16 +296,25 @@ func (a *App) shellMiddle(gtx C) D {
 func (a *App) shellFooter(gtx C) D {
 	th, s := a.Th, &a.shell
 	labels := []string{"Salvar", "Builds", "Novo", "Compartilhar", "Importar replay"}
-	var ws []layout.Widget
-	ws = append(ws, func(gtx C) D {
-		info := a.T("Build não salvo")
+	if s.kofi.Clicked(gtx) {
+		a.openLink(gtx, kofiURL)
+	}
+	info := func(gtx C) D {
+		t := a.T("Build não salvo")
 		if a.savedID != "" {
-			info = a.T("Build salvo")
+			t = a.T("Build salvo")
 		}
-		return T(th, info).C(ColLabel).W()(gtx)
-	})
+		return T(th, t).C(ColLabel).W()(gtx)
+	}
+	kofi := func(gtx C) D {
+		k := Button{Label: a.T("Apoie o projeto"), Bold: true, Tint: plain(0xff5e5b), Ink: plain(0xffffff)}
+		if dark {
+			k.Tint = plain(0xc8413f)
+		}
+		return k.Layout(gtx, th, &s.kofi)
+	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(ws[0]),
+		layout.Rigid(Row(14, info, kofi)),
 		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 		layout.Rigid(func(gtx C) D {
 			bs := []layout.Widget{func(gtx C) D { return a.undoButtons(gtx, &s.undo) }}
