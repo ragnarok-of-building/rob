@@ -39,6 +39,8 @@ type Index struct {
 	Acc  map[string]Entry `json:"acc"`
 	// Doram lists the Doram jobs: their heads are their own.
 	Doram []int `json:"doram,omitempty"`
+	// Mob: monsters by ID (strconv.Itoa), standing and facing the viewer.
+	Mob map[string]Entry `json:"mob,omitempty"`
 }
 
 // Key is an index key for an ID and a sex.
@@ -194,4 +196,21 @@ func (s *Served) Character(ctx context.Context, l Look) (*image.NRGBA, error) {
 		}
 	}
 	return Compose(parts...), nil
+}
+
+// Monster is a monster standing, facing the viewer (os.ErrNotExist when
+// the client has no sprite for it).
+func (s *Served) Monster(ctx context.Context, id int) (*image.NRGBA, error) {
+	if err := s.load(ctx); err != nil {
+		return nil, err
+	}
+	e, ok := s.index.Mob[strconv.Itoa(id)]
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	p, err := s.picture(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return p.Img, nil
 }

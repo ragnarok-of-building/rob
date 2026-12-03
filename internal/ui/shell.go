@@ -345,7 +345,7 @@ func (a *App) resumoBody(gtx C) D {
 		if d.Target != nil {
 			name = d.Target.NameIn(a.Lang)
 			id := d.Target.ID
-			icon = func(gtx C) D { return a.Icons.Icon(gtx, view.MonsterIcon(id), 28) }
+			icon = func(gtx C) D { return a.Icons.Monster(gtx, id, 56) }
 			tags = T(th, d.TargetTags).Sz(SmallText).C(ColLabel).Lines(1).W() // race · element · size
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -509,13 +509,25 @@ func (a *App) resumoBody(gtx C) D {
 				if w := a.phaseBanner(v); w != nil {
 					ws = append(ws, w)
 				}
-				ws = append(ws, label("Habilidade principal"), skillSel, label("Alvo"), target)
-				if w := a.converterRow(d, &s.conv); w != nil {
+				// What changes every number below stays on top, for both
+				// tabs: the skill, the attack element and the item effects.
+				ws = append(ws, label("Habilidade principal"), skillSel)
+				onMap := a.mapTab.tab == tabMapa
+				if onMap {
+					if w := a.mapConverters(); w != nil {
+						ws = append(ws, w)
+					}
+				} else if w := a.converterRow(d, &s.conv); w != nil {
 					ws = append(ws, w)
 				}
-				ws = append(ws, hero)
 				if fx := a.itemEffects(v); fx != nil {
 					ws = append(ws, fx)
+				}
+				ws = append(ws, a.resumoTabs)
+				if onMap {
+					ws = append(ws, a.mapPanel)
+				} else {
+					ws = append(ws, target, hero)
 				}
 				return Col(5, ws...)(gtx)
 			})

@@ -221,6 +221,12 @@ func BuildCatalog(clientDir, rathenaDir, out string, progress Progress) (*gameda
 			progress("Bônus do bROWiki sem correspondência: " + strings.Join(unmatched, " | "))
 		}
 	}
+	progress("Lendo os monstros de cada mapa (Navegação do cliente)…")
+	if n, err := clientimport.ImportMaps(clientDir, c); err != nil {
+		progress("Monstros dos mapas não lidos: " + err.Error())
+	} else {
+		progress(fmt.Sprintf("Mapas com monstros: %d", n))
+	}
 	progress("Lendo a lista de encantamentos do cliente…")
 	if _, err := clientimport.ImportEnchants(clientDir, c, aegis); err != nil {
 		progress("Lista de encantamentos não lida: " + err.Error())

@@ -1,8 +1,9 @@
 // spriteimport draws the character pictures the equipment window puts
 // together (internal/sprite) from the RO LATAM client's data.grf: every
 // job's body and every hair style, male and female, and every headgear
-// and costume headgear of the catalog, each standing and facing the
-// viewer. It writes them to web/sprites as PNGs named by their contents,
+// and costume headgear of the catalog; and every monster of the catalog
+// (the Resumo's target and Mapa tab). Each stands, facing the viewer.
+// It writes them to web/sprites as PNGs named by their contents,
 // with index.json. Run it after cmd/import.
 //
 //	go run ./cmd/spriteimport                  # RO_CLIENT from .env
@@ -19,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/text/encoding/korean"
@@ -123,11 +125,45 @@ func run(grfPath, catalogPath, out string) error {
 		}
 	}
 
+	mobNames, err := im.monsterNames()
+	if err != nil {
+		return err
+	}
+	mobs := map[int]bool{}
+	for id := range c.Monsters {
+		mobs[id] = true
+	}
+	for id := range c.MonsterStubs {
+		mobs[id] = true
+	}
+	for _, m := range c.Maps {
+		for _, x := range m.Mobs {
+			mobs[x.ID] = true
+		}
+	}
+	idx.Mob = map[string]sprite.Entry{}
+	drawnMob := map[string]sprite.Entry{} // monsters sharing a sprite
+	for id := range mobs {
+		name := mobNames[id]
+		if name == "" {
+			im.miss = append(im.miss, fmt.Sprint("monster ", id))
+			continue
+		}
+		e, ok := drawnMob[name]
+		if !ok {
+			if e, ok = im.draw(spriteDir + `몬스터\` + name); !ok {
+				continue
+			}
+			drawnMob[name] = e
+		}
+		idx.Mob[strconv.Itoa(id)] = e
+	}
+
 	if err := im.write(out, idx); err != nil {
 		return err
 	}
-	fmt.Printf("bodies %d, heads %d, headgears %d (of %d views) -> %d pictures in %s\n",
-		len(idx.Body), len(idx.Head), len(idx.Acc), len(views), len(im.files), out)
+	fmt.Printf("bodies %d, heads %d, headgears %d (of %d views), monsters %d (of %d) -> %d pictures in %s\n",
+		len(idx.Body), len(idx.Head), len(idx.Acc), len(views), len(idx.Mob), len(mobs), len(im.files), out)
 	if len(im.miss) > 0 {
 		slices.Sort(im.miss)
 		fmt.Printf("not drawn (%d): %s\n", len(im.miss), strings.Join(im.miss, ", "))
@@ -198,6 +234,37 @@ func (im *importer) accessoryNames() (map[int]string, error) {
 		raw, _ := t.Get(float64(k)).(string)
 		if s, err := dec.String(raw); err == nil {
 			out[k] = s
+		}
+	}
+	return out, nil
+}
+
+// monsterNames reads the client's monster sprite names: npcidentity gives
+// each JT_ constant its monster ID, jobname the ID its sprite ("poring").
+func (im *importer) monsterNames() (map[int]string, error) {
+	env := map[string]lua51.Value{}
+	for _, f := range []string{"npcidentity", "jobname"} {
+		b, err := im.a.Read(luaDir + f + ".lub")
+		if err != nil {
+			return nil, err
+		}
+		if _, err := lua51.LoadEnv(b, env); err != nil {
+			var pe *lua51.PartialError
+			if !errors.As(err, &pe) {
+				return nil, fmt.Errorf("%s: %w", f, err)
+			}
+		}
+	}
+	t, ok := env["JobNameTable"].(*lua51.Table)
+	if !ok {
+		return nil, errors.New("jobname.lub: no JobNameTable")
+	}
+	dec := korean.EUCKR.NewDecoder()
+	out := map[int]string{}
+	for _, k := range t.IntKeys() {
+		raw, _ := t.Get(float64(k)).(string)
+		if s, err := dec.String(raw); err == nil && s != "" {
+			out[k] = strings.ToLower(s)
 		}
 	}
 	return out, nil

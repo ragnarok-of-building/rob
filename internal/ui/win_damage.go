@@ -428,7 +428,7 @@ func (a *App) targetCard(d view.DamageView) layout.Widget {
 		return Box{Bg: ColPanel, Line: ColListBorder, Pad: Inset(4, 6, 4, 6)}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			head := Row(6,
-				func(gtx C) D { return a.Icons.Icon(gtx, view.MonsterIcon(m.ID), 40) },
+				func(gtx C) D { return a.Icons.Monster(gtx, m.ID, 56) },
 				func(gtx C) D {
 					sub := fmt.Sprintf("#%d", m.ID)
 					if m.Source != "" {
@@ -598,12 +598,18 @@ func elementTint(e string) (fill, ink color.NRGBA) {
 // weapon's. Each window passes its own buttons, in a grid of 5 columns
 // when they fit, else 2.
 func (a *App) converterRow(d view.DamageView, clicks *[10]widget.Clickable) layout.Widget {
-	if len(d.Converters) == 0 {
+	return a.convertersOf(d.Converters, a.T("Elemento do ataque:"), clicks)
+}
+
+// convertersOf draws converterRow's grid for any list of elements (the
+// Resumo's Mapa tab passes the map's averages) under its label.
+func (a *App) convertersOf(convs []view.Converter, title string, clicks *[10]widget.Clickable) layout.Widget {
+	if len(convs) == 0 {
 		return nil
 	}
 	th := a.Th
 	var cells []layout.Widget
-	for i, cv := range d.Converters {
+	for i, cv := range convs {
 		if i >= len(clicks) {
 			break
 		}
@@ -626,6 +632,6 @@ func (a *App) converterRow(d view.DamageView, clicks *[10]widget.Clickable) layo
 		if gtx.Constraints.Max.X >= gtx.Dp(5*112) {
 			cols = 5
 		}
-		return Col(3, T(th, a.T("Elemento do ataque:")).C(ColLabel).W(), Grid(cols, 4, 4, cells))(gtx)
+		return Col(3, T(th, title).C(ColLabel).W(), Grid(cols, 4, 4, cells))(gtx)
 	}
 }

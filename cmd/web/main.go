@@ -63,6 +63,7 @@ func main() {
 		a.Invalidate = w.Invalidate
 		a.Icons = ui.NewIcons(icons.NewServed(getIcon).Get, w.Invalidate)
 		a.Sprites = sprite.NewServed(getSprite)
+		a.Icons.Mob = a.Sprites.Monster
 		a.OpenFile = openFile
 		a.SaveFile = saveFile
 		a.ShareURL = shareURL

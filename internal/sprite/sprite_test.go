@@ -121,6 +121,7 @@ func TestCharacter(t *testing.T) {
 		Body: map[string]Entry{"20_f": at(pngOf(color.NRGBA{1, 0, 0, 255}))}, // a job with women only
 		Head: map[string]Entry{"1_f": at(pngOf(color.NRGBA{2, 0, 0, 255}))},
 		Acc:  map[string]Entry{"99_m": at(pngOf(color.NRGBA{3, 0, 0, 255}))}, // drawn for men only
+		Mob:  map[string]Entry{"1002": {File: pngOf(color.NRGBA{4, 0, 0, 255})}},
 	}
 	files[IndexFile], _ = json.Marshal(idx)
 	reads := 0
@@ -150,5 +151,11 @@ func TestCharacter(t *testing.T) {
 	}
 	if _, err := s.Character(ctx, Look{Job: 1}); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("job without a body: err %v", err)
+	}
+	if m, err := s.Monster(ctx, 1002); err != nil || m.NRGBAAt(0, 0).R != 4 {
+		t.Errorf("monster 1002: %v, err %v", m, err)
+	}
+	if _, err := s.Monster(ctx, 1003); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("monster without a sprite: err %v", err)
 	}
 }
