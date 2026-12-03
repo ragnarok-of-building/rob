@@ -15,20 +15,34 @@ type Timing struct {
 	// The skill's own cast times at its level, before the build's
 	// reductions.
 	BaseCastMs, BaseFixedMs int
-	AfterMs         int // after-cast delay
-	CooldownMs      int
-	MotionMs        int // the attack motion of the build's ASPD
-	CycleMs         int // from one use to the next
+	AfterMs                 int // after-cast delay
+	CooldownMs              int
+	MotionMs                int // the attack motion of the build's ASPD
+	CycleMs                 int // from one use to the next
 	// Limit sets the pace: "cast", "after", "cooldown" or "aspd".
 	Limit  string
 	PerSec float64 // uses per second
 	SP     int     // SP per use (0 for a basic attack)
 }
 
-// latamCooldown are the LATAM cooldowns that differ from rAthena's (kRO):
-// bROWiki's skill pages, where the 2026 formulas come from.
-var latamCooldown = map[string]int{
-	"MT_TRIPLE_LASER": 250, // Laser Triplo: "Recarga: 0,25 segundos" (rAthena 350)
+// latamTimings are LATAM's skill times where latam-ro-calc's 2022
+// rebalance reference has them (latam_timing_gen.go). rAthena's skill_db
+// carries kRO's later times (Poder Esmagador: delay 0,7 s, cooldown 0,5 s
+// where LATAM and bROWiki have none and 0,3 s), so these win over it.
+var latamTimings = map[string]PhaseTiming{}
+
+func regLatamTiming(code string, t PhaseTiming) { latamTimings[code] = t }
+
+// apply puts the times t has over cast, fixed, after and cooldown (ms).
+func (t PhaseTiming) apply(lv int, cast, fixed, after, cooldown *int) {
+	for _, x := range []struct {
+		spec *TimeSpec
+		ms   *int
+	}{{t.Cast, cast}, {t.Fixed, fixed}, {t.After, after}, {t.Cooldown, cooldown}} {
+		if x.spec != nil {
+			*x.ms = x.spec.Ms(lv)
+		}
+	}
 }
 
 // motionMs is the time between basic attacks at an ASPD (renewal: 50 ÷
@@ -40,7 +54,8 @@ func motionMs(aspd int) int {
 // AttackTiming works out the attack's pace: a basic attack every motion;
 // a skill every cast + the longest of its after-cast delay, its cooldown
 // and the motion. The times come from rAthena's skill_db (Skill.Times),
-// with the build's cast, delay and cooldown bonuses.
+// LATAM's own where latam-ro-calc has them (latamTimings), with the
+// build's cast, delay and cooldown bonuses.
 func AttackTiming(r Result, c *gamedata.Catalog, skillID, lv int) Timing {
 	t := Timing{MotionMs: motionMs(r.ASPD)}
 	sk := c.Skills[skillID]
@@ -50,19 +65,12 @@ func AttackTiming(r Result, c *gamedata.Catalog, skillID, lv int) Timing {
 		return t
 	}
 	cast, fixed, after, cooldown := sk.Times.At(lv)
-	if cd, ok := latamCooldown[sk.Code]; ok {
-		cooldown = cd
+	if lt, ok := latamTimings[sk.Code]; ok {
+		lt.apply(lv, &cast, &fixed, &after, &cooldown)
 	}
 	// A later phase's own times, where they changed.
 	if pt, ok := phaseTimings[r.Phase][sk.Code]; ok && r.Phase != "" {
-		for _, x := range []struct {
-			spec *TimeSpec
-			ms   *int
-		}{{pt.Cast, &cast}, {pt.Fixed, &fixed}, {pt.After, &after}, {pt.Cooldown, &cooldown}} {
-			if x.spec != nil {
-				*x.ms = x.spec.Ms(lv)
-			}
-		}
+		pt.apply(lv, &cast, &fixed, &after, &cooldown)
 	}
 	perSkill := func(name string) int {
 		n := 0

@@ -64,6 +64,4 @@ func init() {
 			tactics := float64(in.LearnName("Self Study Tactics"))
 			return genRebalance_hyper(in, (700+lv(in)*(800+tactics*3))*size+in.T(POW)*3, false, 2, 1, 5)
 		}})
-	// Its cooldown: 0,35 s (LATAM 0,3 s).
-	regPhaseTiming(PhaseKRO2212, "HN_SPIRAL_PIERCE_MAX", PhaseTiming{Cooldown: &TimeSpec{Base: 0.35}})
 }

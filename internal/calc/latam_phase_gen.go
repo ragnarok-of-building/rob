@@ -851,6 +851,7 @@ func init() {
 	regPhaseTiming(PhaseKRO2212, "SS_KAGENOMAI", PhaseTiming{Cooldown: &TimeSpec{Base: 0.4}})                                   // Shadow Dance
 	regPhaseTiming(PhaseKRO2212, "HN_SHIELD_CHAIN_RUSH", PhaseTiming{Cooldown: &TimeSpec{Base: 0.35}})                          // Shield Chain Rush
 	regPhaseTiming(PhaseKRO2212, "MT_SPARK_BLASTER", PhaseTiming{Cooldown: &TimeSpec{Base: 0.5}})                               // Spark Blaster
+	regPhaseTiming(PhaseKRO2212, "HN_SPIRAL_PIERCE_MAX", PhaseTiming{Cooldown: &TimeSpec{Base: 0.35}})                          // Spiral Pierce Max
 	regPhaseTiming(PhaseKRO2212, "SKE_STAR_CANNON", PhaseTiming{Cooldown: &TimeSpec{Base: 3.5}})                                // Star Cannon
 	regPhaseTiming(PhaseKRO2212, "DK_STORMSLASH", PhaseTiming{Cooldown: &TimeSpec{Base: 0.35}})                                 // Storm Slash
 	regPhaseTiming(PhaseKRO2212, "MT_TRIPLE_LASER", PhaseTiming{After: &TimeSpec{Base: 0.25}, Cooldown: &TimeSpec{Base: 0.35}}) // Triple Laser

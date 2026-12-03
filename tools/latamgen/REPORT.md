@@ -64,4 +64,5 @@ Translated: 251 · partial: 29 · not translated: 33
 - Trouvere · Rose Blossom (TR_ROSEBLOSSOM): partial: not simulated: part2
 - Trouvere · Metallic Fury (TR_METALIC_FURY): partial: element chosen by the skill at runtime (uses the weapon element here); not simulated: part2
 - Warlock · Hell Inferno (WL_HELLINFERNO): partial: not simulated: part2
-- **Spiral Pierce Max**: next phase times not mapped (skill not found)
+- **Activation Attack Machine**: LATAM times not mapped (skill not found)
+- **Melting**: LATAM times not mapped (skill not found)

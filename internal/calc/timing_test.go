@@ -26,9 +26,17 @@ func TestAttackTiming(t *testing.T) {
 		t.Errorf("basic attack: %.3f/s (%s), want %.3f/s at ASPD %d", basic.PerSec, basic.Limit, want, r.ASPD)
 	}
 
+	// LATAM's times (latam-ro-calc's 2022 reference, as bROWiki): Laser
+	// Triplo has no delay and a 0,25 s cooldown (rAthena: 0,25 s and 0,35 s).
 	tl := AttackTiming(r, c, 6003, 5)
-	if tl.CooldownMs != 250 || tl.AfterMs != 250 || tl.SP != 60 {
-		t.Errorf("Laser Triplo: cooldown %d, delay %d, SP %d; want 250, 250, 60", tl.CooldownMs, tl.AfterMs, tl.SP)
+	if tl.CooldownMs != 250 || tl.AfterMs != 0 || tl.SP != 60 {
+		t.Errorf("Laser Triplo: cooldown %d, delay %d, SP %d; want 250, 0, 60", tl.CooldownMs, tl.AfterMs, tl.SP)
+	}
+	// Poder Esmagador: rAthena's delay 0,7 s and cooldown 0,5 s are kRO's
+	// later ones; LATAM and bROWiki: no delay, 0,3 s.
+	b.Skills = map[int]int{6004: 10}
+	if ms := AttackTiming(Compute(b, c), c, 6004, 10); ms.AfterMs != 0 || ms.CooldownMs != 300 {
+		t.Errorf("Poder Esmagador: delay %d, cooldown %d; want 0, 300", ms.AfterMs, ms.CooldownMs)
 	}
 	wait := max(tl.AfterMs, tl.CooldownMs, tl.MotionMs)
 	if tl.CycleMs != tl.CastMs+tl.FixedMs+wait {
