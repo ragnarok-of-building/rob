@@ -26,6 +26,9 @@ type GearSet struct {
 	Name   string
 	Pieces []SetPiece
 	Cards  bool // the set needs cards: they go in free card positions
+	// OnlyCards: a set of cards alone. It changes no piece: each card goes
+	// in the item worn (or compared) where it fits.
+	OnlyCards bool
 }
 
 // SetPieceView is a piece as the column shows it.
@@ -138,8 +141,9 @@ func (v *Views) CompareSets(b calc.Build, cols [][]SetPiece, l string) SetView {
 }
 
 // GearSets lists the sets of two pieces or more the class can wear at its
-// level, by name.
-func (v *Views) GearSets(b calc.Build, l string) []GearSet {
+// level, by name, and the sets of cards alone whose every card has an item
+// to go in: worn in b or in one of also (the equipment comparison).
+func (v *Views) GearSets(b calc.Build, l string, also ...calc.Build) []GearSet {
 	s := v.s
 	c := s.opt.Catalog
 	job := c.Jobs[b.Job]
@@ -163,15 +167,17 @@ func (v *Views) GearSets(b calc.Build, l string) []GearSet {
 	found := map[string][]int{}
 	type cardSet struct{ gear, cards []int }
 	var withCards []cardSet
+	var onlyCards [][]int
 	for _, cb := range c.Combos {
 		var gear, cards []int
-		ok := true
+		ok, enchants := true, false
 		for _, id := range cb.Items {
 			it := c.Items[id]
 			switch {
 			case wears(it):
 				gear = append(gear, id)
 			case it != nil && it.Type == "Card" && it.SubType == "Enchant":
+				enchants = true
 			case it != nil && it.Type == "Card" && it.Name.Get(l) != "":
 				cards = append(cards, id)
 			default:
@@ -186,6 +192,8 @@ func (v *Views) GearSets(b calc.Build, l string) []GearSet {
 		case len(cards) == 0 && len(gear) >= 2:
 			sort.Ints(gear)
 			found[fmt.Sprint(gear)] = gear
+		case len(gear) == 0 && len(cards) >= 2 && !enchants:
+			onlyCards = append(onlyCards, cards)
 		}
 	}
 	// An enchant of a piece that forms a set with an enchant only one other
@@ -241,6 +249,12 @@ func (v *Views) GearSets(b calc.Build, l string) []GearSet {
 	}
 	for _, cs := range withCards {
 		if set, ok := s.cardSet(b, cs.gear, cs.cards, l); ok {
+			out = append(out, set)
+		}
+	}
+	wearers := append([]calc.Build{b}, also...)
+	for _, cards := range onlyCards {
+		if set, ok := s.cardsOnlySet(wearers, cards, l); ok {
 			out = append(out, set)
 		}
 	}
@@ -511,6 +525,71 @@ func (s *Server) cardSet(b calc.Build, gear, cards []int, l string) (GearSet, bo
 				set.Pieces = append(set.Pieces, p)
 				placed = true
 			}
+		}
+		if !placed {
+			return GearSet{}, false
+		}
+		names = append(names, cd.Name.Get(l))
+	}
+	set.Name = strings.Join(names, " + ")
+	return set, true
+}
+
+// cardsOnlySet is a set of cards alone: each card in the item worn where it
+// fits, in the first host build that has one with card positions (the
+// build, then the equipment comparison). A card the item has already stays
+// where it is; another goes in a free position, else in place of a card
+// that is not of the set. ok false when a card has no item to go in.
+func (s *Server) cardsOnlySet(hosts []calc.Build, cards []int, l string) (GearSet, bool) {
+	c := s.opt.Catalog
+	set := GearSet{Key: fmt.Sprint("cards", cards), Cards: true, OnlyCards: true}
+	var names []string
+	piece := map[string]int{}    // slot -> index in set.Pieces
+	ours := map[string][4]bool{} // the positions this set's cards hold
+	for _, card := range cards {
+		cd := c.Items[card]
+		if cd == nil {
+			return GearSet{}, false
+		}
+		placed := false
+		for _, slot := range calc.Slots {
+			if placed || calc.IsCostume(slot) || !calc.CardFits(cd, slot) {
+				continue
+			}
+			i, ok := piece[slot]
+			if !ok {
+				for _, h := range hosts {
+					e := h.Equip[slot]
+					if it := c.Items[e.Item]; it != nil && it.Slots > 0 {
+						cur := e.Cards
+						set.Pieces = append(set.Pieces, SetPiece{Slot: slot, CompareCand: CompareCand{Item: e.Item, Refine: e.Refine, Grade: e.Grade, Cards: &cur}})
+						i, ok = len(set.Pieces)-1, true
+						piece[slot] = i
+						break
+					}
+				}
+			}
+			if !ok {
+				continue
+			}
+			p := &set.Pieces[i]
+			n := min(c.Items[p.Item].Slots, 4)
+			cur, held := *p.Cards, ours[slot]
+			at := slices.Index(cur[:n], card)
+			if at < 0 {
+				at = slices.Index(cur[:n], 0)
+			}
+			for k := 0; at < 0 && k < n; k++ {
+				if !held[k] {
+					at = k
+				}
+			}
+			if at < 0 {
+				continue // every position holds a card of the set
+			}
+			cur[at], held[at] = card, true
+			p.Cards, ours[slot] = &cur, held
+			placed = true
 		}
 		if !placed {
 			return GearSet{}, false
