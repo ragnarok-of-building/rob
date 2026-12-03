@@ -59,10 +59,14 @@ type setsState struct {
 	empty widget.Clickable
 	clear widget.Clickable
 
-	listKey string // class, level and language of the lists below
+	listKey string // class, level, language and worn items of the lists below
 	sets    []view.GearSet
 	opts    []Option
 	items   map[string][]Option
+	// kind filters the sets: 0 all, 1 those that change pieces, 2 those of
+	// cards alone.
+	kind  int
+	kinds [3]widget.Clickable
 
 	key    string // build + columns of the last computation
 	seq    int
@@ -79,19 +83,28 @@ func (a *App) showSets() {
 	a.Desk.Raise(a.wSets)
 }
 
-// setsLists refreshes the sets and items offered when the class, the level
-// or the language change.
+// setsLists refreshes the sets and items offered when the class, the level,
+// the language or the items worn (or in the equipment comparison) change:
+// a set of cards alone shows only when its cards have items to go in.
 func (a *App) setsLists(b calc.Build) {
 	s := &a.sets
-	key := fmt.Sprint(b.Job, "|", b.BaseLv, "|", a.Lang)
-	if key == s.listKey {
-		return
+	var also []calc.Build
+	key := fmt.Sprint(b.Job, "|", b.BaseLv, "|", a.Lang, "|", b.Equip)
+	if a.compareOn() {
+		cb := a.compareBuild()
+		also = append(also, cb)
+		key += fmt.Sprint("|", cb.Equip)
 	}
-	s.listKey = key
-	s.sets = a.V.GearSets(b, a.Lang)
-	s.items = map[string][]Option{}
+	if key != s.listKey {
+		s.listKey = key
+		s.sets = a.V.GearSets(b, a.Lang, also...)
+		s.items = map[string][]Option{}
+	}
 	s.opts = []Option{{"", a.T("Escolha um conjunto…")}}
 	for i, g := range s.sets {
+		if s.kind == 1 && g.OnlyCards || s.kind == 2 && !g.OnlyCards {
+			continue
+		}
 		s.opts = append(s.opts, Option{strconv.Itoa(i + 1), g.Name})
 	}
 }
@@ -207,6 +220,11 @@ func (a *App) setsBody(gtx C) D {
 	if s.empty.Clicked(gtx) {
 		a.setsAdd(nil)
 	}
+	for i := range s.kinds {
+		if s.kinds[i].Clicked(gtx) {
+			s.kind = i
+		}
+	}
 	if s.clear.Clicked(gtx) {
 		s.cols = nil
 	}
@@ -231,8 +249,14 @@ func (a *App) setsBody(gtx C) D {
 			break
 		}
 	}
+	kindRow := []layout.Widget{T(th, a.T("Mostrar:")).C(ColLabel).W()}
+	for i, l := range []string{"Todos", "Itens", "Cartas"} {
+		i, l := i, l
+		kindRow = append(kindRow, func(gtx C) D { return Button{Label: a.T(l), Down: s.kind == i}.Layout(gtx, th, &s.kinds[i]) })
+	}
 	kids := []layout.Widget{
 		T(th, a.T("Cada coluna troca várias peças de uma vez, com os bônus de conjunto contando. O refino e o grau começam iguais aos da peça que você usa no slot.")).Sz(SmallText).C(ColMuted).Wrapping().W(),
+		Row(4, kindRow...),
 		Row(6,
 			func(gtx C) D {
 				d, v, ok := s.pick.Layout(gtx, th, a.Desk, s.opts, "", 420)
@@ -246,6 +270,12 @@ func (a *App) setsBody(gtx C) D {
 				return Button{Label: a.T("Limpar"), Disabled: len(s.cols) == 0}.Layout(gtx, th, &s.clear)
 			},
 		),
+	}
+	switch {
+	case s.kind == 2 && len(s.opts) == 1:
+		kids = append(kids, T(th, a.T("Nenhum conjunto de cartas cabe nos itens que você usa ou compara: cada carta precisa de um item com posição de carta no slot dela (o peitoral, o chapéu...).")).Sz(SmallText).C(ColDown).Wrapping().W())
+	case s.kind == 2:
+		kids = append(kids, T(th, a.T("Os conjuntos de cartas não trocam peças: cada carta vai no item que você usa (ou compara) no slot dela, numa posição livre ou no lugar de outra carta.")).Sz(SmallText).C(ColMuted).Wrapping().W())
 	}
 	if len(s.cols) == 0 {
 		return Col(6, kids...)(gtx)
