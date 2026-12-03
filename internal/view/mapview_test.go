@@ -143,3 +143,21 @@ func TestSearchMapsByEntrance(t *testing.T) {
 		t.Errorf("ba_in01 does not give %v", want)
 	}
 }
+
+func TestSortMapRowsByGain(t *testing.T) {
+	rows := []MapRow{
+		{ID: 1, Expected: 100},
+		{ID: 2, NoData: true},
+		{ID: 3, Expected: 100},
+		{ID: 4, Expected: 0},
+		{ID: 5, Expected: 200},
+	}
+	other := &MapView{Rows: []MapRow{{ID: 1, Expected: 105}, {ID: 3, Expected: 130}, {ID: 5, Expected: 180}}}
+	SortMapRowsByGain(rows, other)
+	want := []int{3, 1, 5, 4, 2} // +30%, +5%, −10%, no damage, no data
+	for i, r := range rows {
+		if r.ID != want[i] {
+			t.Fatalf("order %v, want %v", rows, want)
+		}
+	}
+}
