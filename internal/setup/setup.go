@@ -52,7 +52,7 @@ var RathenaFiles = []string{
 
 // LatamCalcCommit pins latam-ro-calc (MIT), whose monster list has the
 // LATAM monsters rAthena has no stats for; bump deliberately.
-const LatamCalcCommit = "63131d2dc67796a76aef3e570689511e350d1be8"
+const LatamCalcCommit = "2afa20f05b791bec187f33db8d734603a57157e8"
 
 // LatamCalcMonsters is where its monster list is kept (not committed).
 func LatamCalcMonsters(rathenaDir string) string {

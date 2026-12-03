@@ -38,14 +38,20 @@ type latamMonster struct {
 }
 
 // latamDamageTaken is the % of damage a few LATAM targets take, from
-// latam-ro-calc's monster-damage-reduction.ts (measured on recordings):
-// Varmundt's Biosphere (90% off, its four MVPs 99%), Betelgeuse 99%,
-// Schulang and Freyja 90%.
+// latam-ro-calc's monster-damage-reduction.ts (measured on recordings;
+// Divine Pride's "taking only N%" for the areas not on LATAM yet):
+// Varmundt's Biosphere (90% off, its four MVPs 99%), its 2027 renewal
+// (bl_temple, bl_venom, bl_soul: the same split, three MVPs) and Deep
+// Level 1 (bl_depth1: all 90%), Betelgeuse 99%, Schulang and Freyja 90%.
 func latamDamageTaken(id int) int {
 	switch {
 	case id == 21555 || id == 21563 || id == 21571 || id == 21579:
 		return 1
 	case id >= 21548 && id <= 21579:
+		return 10
+	case id == 21927 || id == 21935 || id == 21943:
+		return 1
+	case id >= 21920 && id <= 21943, id >= 22140 && id <= 22155:
 		return 10
 	case id == 20994:
 		return 1
