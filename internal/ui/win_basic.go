@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"strings"
 	"time"
 
 	"gioui.org/io/key"
@@ -395,11 +396,12 @@ func (a *App) classList(gtx C, v view.BuildView) D {
 				a.OpenBuild(a.V.NewBuildIn(jid, v.Build.Phase))
 				continue
 			}
-			a.Edit(func(b *calc.Build) {
-				b.Job = jid
-				b.Skills = nil
-				b.Traits = [6]int{}
-			})
+			b := a.Build()
+			removed := calc.ChangeJob(&b, a.V.Catalog(), jid, a.Lang)
+			a.SetBuild(b)
+			if len(removed) > 0 {
+				a.Say(fmt.Sprintf(a.T("Tirado o que esta classe não usa: %s (Ctrl+Z desfaz)."), strings.Join(removed, ", ")), false)
+			}
 		}
 	}
 	s.list.Axis = layout.Vertical

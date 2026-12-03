@@ -994,5 +994,6 @@ var dict = map[string][2]string{
 	"(rebalanceamento do kRO de 21/12/2022)": {"(kRO's 21/12/2022 rebalance)", "(rebalance del kRO del 21/12/2022)"},
 	"conj.":                                  {"cast", "conj."},
 	"fixa":                                   {"fixed", "fija"},
-	"pós":                                    {"delay", "post"},
+	"Tirado o que esta classe não usa: %s (Ctrl+Z desfaz).": {"Took off what this class cannot use: %s (Ctrl+Z undoes it).", "Se quitó lo que esta clase no usa: %s (Ctrl+Z lo deshace)."},
+	"pós": {"delay", "post"},
 }
