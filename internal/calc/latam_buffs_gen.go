@@ -213,7 +213,4 @@ func init() {
 	regClassPassives("JT_BLACKSMITH_H", []ClassPassive{
 		{Name: "Weaponry Research", Skill: "BS_WEAPONRESEARCH", Levels: map[int][][2]string{1: {{"", "bonus bMasteryAtk,2;"}}, 2: {{"", "bonus bMasteryAtk,4;"}}, 3: {{"", "bonus bMasteryAtk,6;"}}, 4: {{"", "bonus bMasteryAtk,8;"}}, 5: {{"", "bonus bMasteryAtk,10;"}}, 6: {{"", "bonus bMasteryAtk,12;"}}, 7: {{"", "bonus bMasteryAtk,14;"}}, 8: {{"", "bonus bMasteryAtk,16;"}}, 9: {{"", "bonus bMasteryAtk,18;"}}, 10: {{"", "bonus bMasteryAtk,20;"}}}},
 	})
-	regClassBuffs("JT_WINDHAWK", []ClassBuff{
-		{Name: "Calamity Gale", Skill: "WH_CALAMITYGALE", Label: "Calamity Gale", Toggle: true, Choices: [][2]string{{"0", "—"}, {"1", "Sim"}}, Scripts: map[int]string{1: "bonus bLongAtkRate,350;"}},
-	})
 }
