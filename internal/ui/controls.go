@@ -103,6 +103,11 @@ func (b Button) draw(gtx C, th *Theme, hover, pressed, disabled bool) D {
 	rad := gtx.Dp(3)
 	VGradient(gtx, r, top, bot, rad, rad, rad, rad)
 	Border(gtx, r, ColBorder, 1, rad)
+	if b.Down {
+		// The option in use: swapping the gradient alone hardly shows,
+		// least of all on a tinted button (the attack's element).
+		Border(gtx, r, ColTitleText, 2, rad)
+	}
 	st := op.Offset(image.Pt((w-content)/2, (h-td.Size.Y)/2)).Push(gtx.Ops)
 	call.Add(gtx.Ops)
 	st.Pop()
