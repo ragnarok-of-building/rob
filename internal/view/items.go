@@ -9,6 +9,9 @@ import (
 
 const searchLimit = 60
 
+// PickLimit is how many items the item picker lists at most.
+const PickLimit = searchLimit
+
 // itemView is what the item templates render.
 type itemView struct {
 	ID    int
@@ -59,7 +62,9 @@ func matchType(it *gamedata.Item, typ string) bool {
 
 // searchItems searches by name/ID within a type. With no query, a type
 // filter lists that type by ID; with neither, nothing is listed.
-func (s *Server) searchItems(q, typ, l string) []itemView { return s.searchItemsN(q, typ, l, searchLimit) }
+func (s *Server) searchItems(q, typ, l string) []itemView {
+	return s.searchItemsN(q, typ, l, searchLimit)
+}
 
 // searchItemsN is searchItems with its own result limit (the item bank
 // lists a whole type to scroll through).

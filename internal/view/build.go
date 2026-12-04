@@ -147,7 +147,7 @@ type slotView struct {
 	Refineable       bool
 	Gradable         bool
 	Blocked          bool // the shield slot under a two-handed weapon
-	CardSlots        int // positions below this are card slots; above, enchants
+	CardSlots        int  // positions below this are card slots; above, enchants
 }
 
 // optLine is a random option on an item, as shown and edited.
@@ -216,10 +216,19 @@ func (s *Server) buildView(b calc.Build, l string) buildView {
 				spec := c.ItemOpts[it.ID]
 				sv.MaxOpts = spec.Slots()
 				sv.OptsAny = spec != nil && spec.Any > 0
-				for _, o := range e.Opts {
+				ids := make([]int, len(e.Opts))
+				for k, o := range e.Opts {
+					ids[k] = o[0]
+				}
+				pos := spec.Assign(ids) // the position each option sits in
+				for k, o := range e.Opts {
 					if ro := c.RandomOpts[o[0]]; ro != nil {
 						line := optLine{ID: o[0], Value: o[1], Label: ro.Label(l, o[1])}
-						for _, r := range spec.At(len(sv.Opts)) {
+						var rolls []gamedata.OptRange
+						if pos[k] >= 0 {
+							rolls = spec.At(pos[k])
+						}
+						for _, r := range rolls {
 							if r.ID == o[0] {
 								line.Min, line.Max = r.Min, r.Max
 							}
@@ -323,7 +332,7 @@ func (s *Server) buildView(b calc.Build, l string) buildView {
 }
 
 // pickItems lists the items (or cards, card = true) a slot takes, matching
-// q. idx >= 0 is the card position being picked on item; an enchant
+// q (none: the newest first). idx >= 0 is the card position being picked on item; an enchant
 // position of an item the client's enchant list covers offers only the
 // enchants listed for it.
 func (s *Server) pickItems(slot string, card bool, idx, item, jobID int, q, l string) []itemView {
@@ -346,7 +355,9 @@ func (s *Server) pickItems(slot string, card bool, idx, item, jobID int, q, l st
 		for _, it := range s.opt.Catalog.Items {
 			pool = append(pool, it)
 		}
-		sort.Slice(pool, func(i, j int) bool { return pool[i].ID < pool[j].ID })
+		// Newest first: the list stops at searchLimit, and the old items
+		// are the ones a search finds by name.
+		sort.Slice(pool, func(i, j int) bool { return pool[i].ID > pool[j].ID })
 	}
 	var out []itemView
 	for _, it := range pool {

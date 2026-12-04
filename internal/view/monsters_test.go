@@ -82,10 +82,10 @@ func TestItemRandomOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l := randomOptList(c, 2301, 0, "pt"); len(l) != 1 || l[0].ID != 1 || l[0].Min != 100 || l[0].Max != 1000 || l[0].Label != "HP máx. +N" {
+	if l := randomOptList(c, 2301, nil, "pt"); len(l) != 1 || l[0].ID != 1 || l[0].Min != 100 || l[0].Max != 1000 || l[0].Label != "HP máx. +N" {
 		t.Errorf("position 0 of 2301: %+v", l)
 	}
-	if l := randomOptList(c, 1201, 0, "pt"); len(l) != 2 {
+	if l := randomOptList(c, 1201, nil, "pt"); len(l) != 2 {
 		t.Errorf("unknown item lists every option: %+v", l)
 	}
 	v := s.buildView(calc.Build{Job: 0, BaseLv: 3, JobLv: 1, Stats: [6]int{1, 1, 1, 1, 1, 1},
