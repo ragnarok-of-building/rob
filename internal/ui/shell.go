@@ -524,9 +524,12 @@ func (a *App) resumoBody(gtx C) D {
 					ws = append(ws, fx)
 				}
 				ws = append(ws, a.resumoTabs)
-				if onMap {
+				switch a.mapTab.tab {
+				case tabMapa:
 					ws = append(ws, a.mapPanel)
-				} else {
+				case tabCiclo:
+					ws = append(ws, target, a.cyclePanel)
+				default:
 					ws = append(ws, target, hero)
 				}
 				return Col(5, ws...)(gtx)

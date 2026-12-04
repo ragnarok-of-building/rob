@@ -132,6 +132,9 @@ type Build struct {
 	// Phase is the server stage the build is simulated on ("" = LATAM as
 	// it is; PhaseKRO2212 = the next one, a preview).
 	Phase string `json:"ph,omitempty"`
+	// Cycle is the Resumo's skill cycle: the attacks used in this order,
+	// over and over, each at its learned level (0 = basic attack).
+	Cycle []int `json:"cy,omitempty"`
 }
 
 // Clone copies the build's maps (Normalize and Compute write to them), so
@@ -139,6 +142,7 @@ type Build struct {
 func (b Build) Clone() Build {
 	b.Equip, b.Skills, b.Buffs = maps.Clone(b.Equip), maps.Clone(b.Skills), maps.Clone(b.Buffs)
 	b.Atk.States = maps.Clone(b.Atk.States)
+	b.Cycle = slices.Clone(b.Cycle)
 	return b
 }
 

@@ -22,8 +22,8 @@ import (
 // whenever the build or the map changes while the tab is open.
 
 type mapTabState struct {
-	seg [2]widget.Clickable // the Alvo | Mapa switch
-	tab int                 // 0 Alvo, 1 Mapa
+	seg [3]widget.Clickable // the Alvo | Mapa | Ciclo switch
+	tab int                 // tabAlvo, tabMapa, tabCiclo
 	// code is the map picked by hand; "" follows the target.
 	code    string
 	change  widget.Clickable
@@ -53,6 +53,7 @@ type mapTabState struct {
 const (
 	tabAlvo = iota
 	tabMapa
+	tabCiclo
 )
 
 // mapCode is the map the tab shows: the one picked, else the target's.
@@ -127,9 +128,9 @@ func (a *App) mapView() (*view.MapView, bool) {
 	return s.view, s.view != nil && s.for_ == s.key
 }
 
-// resumoTabs is the Resumo's Alvo | Mapa switch: two halves across the
-// whole panel, the one in use filled, each with what it shows (the
-// target, the map) under its name.
+// resumoTabs is the Resumo's Alvo | Mapa | Ciclo switch: three parts
+// across the whole panel, the one in use filled, each with what it shows
+// (the target, the map, the cycle's steps) under its name.
 func (a *App) resumoTabs(gtx C) D {
 	th, s := a.Th, &a.mapTab
 	for i := range s.seg {
@@ -146,7 +147,15 @@ func (a *App) resumoTabs(gtx C) D {
 	if code := a.mapCode(); code != "" {
 		mapName = a.V.MapName(code, a.Lang)
 	}
-	labels := [2][2]string{{a.T("Alvo"), target}, {a.T("Mapa"), mapName}}
+	cycle := a.T("nenhum passo")
+	switch n := len(a.Build().Cycle); n {
+	case 0:
+	case 1:
+		cycle = a.T("1 passo")
+	default:
+		cycle = fmt.Sprintf(a.T("%d passos"), n)
+	}
+	labels := [3][2]string{{a.T("Alvo"), target}, {a.T("Mapa"), mapName}, {a.T("Ciclo"), cycle}}
 	half := func(i int) layout.FlexChild {
 		return layout.Flexed(1, func(gtx C) D {
 			cl := &s.seg[i]
@@ -167,9 +176,12 @@ func (a *App) resumoTabs(gtx C) D {
 				})
 				call := m.Stop()
 				r := image.Rectangle{Max: dd.Size}
-				nw, sw, ne, se := 4, 4, 0, 0
-				if i == 1 {
-					nw, sw, ne, se = 0, 0, 4, 4
+				nw, sw, ne, se := 0, 0, 0, 0
+				switch i {
+				case 0:
+					nw, sw = 4, 4
+				case len(labels) - 1:
+					ne, se = 4, 4
 				}
 				switch {
 				case on:
@@ -185,8 +197,11 @@ func (a *App) resumoTabs(gtx C) D {
 			})
 		})
 	}
-	d := layout.Flex{}.Layout(gtx, half(0), half(1))
-	Fill(gtx, image.Rect(d.Size.X/2, 0, d.Size.X/2+1, d.Size.Y), ColBorder)
+	d := layout.Flex{}.Layout(gtx, half(0), half(1), half(2))
+	for i := 1; i < len(labels); i++ {
+		x := d.Size.X * i / len(labels)
+		Fill(gtx, image.Rect(x, 0, x+1, d.Size.Y), ColBorder)
+	}
 	Border(gtx, image.Rectangle{Max: d.Size}, ColBorder, 1, 4)
 	return d
 }
