@@ -131,7 +131,7 @@ func (a *App) buffsBody(gtx C) D {
 		pas = append(pas, a.fxRow("learn:"+strconv.Itoa(p.SkillID), p.Level > 0, view.SkillIcon(p.SkillID), p.Label, "", func(gtx C) D {
 			r := s.row("learn:" + strconv.Itoa(p.SkillID))
 			opts := []Option{{"0", "—"}}
-			for i := 1; i <= p.Max; i++ {
+			for i := p.Max; i >= 1; i-- { // highest level first
 				opts = append(opts, Option{strconv.Itoa(i), a.T("Nv.") + " " + strconv.Itoa(i)})
 			}
 			d, val, ok := r.sel.Layout(gtx, th, a.Desk, opts, strconv.Itoa(p.Level), 64)
@@ -226,6 +226,28 @@ func (a *App) fxRow(key string, on bool, icon, label, gives string, control layo
 	}
 }
 
+// levelsDesc puts a skill's level choices highest first (Nv. 10, 9, 8…),
+// the "—" off choice still on top. Choices that are not levels (foods,
+// toxins, song effects) come back as they are.
+func levelsDesc(choices [][2]string) [][2]string {
+	if len(choices) < 3 || choices[0][1] != "—" {
+		return choices
+	}
+	for _, c := range choices[1:] {
+		if _, err := strconv.Atoi(c[0]); err != nil {
+			return choices
+		}
+		if !strings.HasPrefix(c[1], "Nv") && c[1] != c[0] {
+			return choices
+		}
+	}
+	out := [][2]string{choices[0]}
+	for i := len(choices) - 1; i >= 1; i-- {
+		out = append(out, choices[i])
+	}
+	return out
+}
+
 // buffItemRow is a buff or class state with its control (Sim/Não, a
 // select or a number).
 func (a *App) buffItemRow(it view.BuffItem, b calc.Build, stateExcl, buffExcl map[string][]string) layout.Widget {
@@ -252,7 +274,7 @@ func (a *App) buffItemRow(it view.BuffItem, b calc.Build, stateExcl, buffExcl ma
 			return d
 		case it.Choices != nil:
 			var opts []Option
-			for _, c := range it.Choices {
+			for _, c := range levelsDesc(it.Choices) {
 				opts = append(opts, Option{c[0], a.T(c[1])})
 			}
 			d, val, ok := r.sel.Layout(gtx, th, a.Desk, opts, it.ValueStr, 110)
