@@ -398,7 +398,11 @@ func (a *App) slotBody(gtx C) D {
 	if s.addOpt.Clicked(gtx) && s.newOptPick != "" {
 		id, _ := strconv.Atoi(s.newOptPick)
 		val := s.newOptVal.last
-		setBuild(edit.EditLinked(b, s.key, func(e *calc.Equip) { e.Opts = append(e.Opts, [2]int{id, val}) }))
+		spec := a.V.Catalog().ItemOpts[b.Equip[s.key].Item]
+		setBuild(edit.EditLinked(b, s.key, func(e *calc.Equip) {
+			e.Opts = append(e.Opts, [2]int{id, val})
+			spec.Order(e.Opts) // each on the line that rolls it (P.ATQ second)
+		}))
 		s.newOptPick = ""
 	}
 
@@ -651,7 +655,11 @@ func (a *App) randomOpts(sv view.SlotView) layout.Widget {
 			})
 		}
 		if len(sv.Opts) < sv.MaxOpts {
-			list := a.V.RandomOpts(sv.Item.ID, len(sv.Opts), a.Lang)
+			var have []int
+			for _, o := range sv.Opts {
+				have = append(have, o.ID)
+			}
+			list := a.V.RandomOpts(sv.Item.ID, have, a.Lang)
 			opts := []Option{{"", a.T("Adicionar bônus…")}}
 			for _, o := range list {
 				l := o.Label
@@ -780,7 +788,18 @@ func (a *App) pickList(gtx C) D {
 			return Inset(8, 8, 8, 8).Layout(gtx, T(th, msg).C(rgb(0x777777)).W())
 		}
 		s.list.Axis = layout.Vertical
-		return s.list.Layout(gtx, len(results), func(gtx C, i int) D {
+		n := len(results)
+		if !s.bestOn && n >= view.PickLimit { // the list stops there: say so
+			n++
+		}
+		return s.list.Layout(gtx, n, func(gtx C, i int) D {
+			if i == len(results) {
+				msg := fmt.Sprintf(a.T("Mostrando os %d itens mais novos. Busque pelo nome para ver os outros."), view.PickLimit)
+				if s.q.Text() != "" {
+					msg = fmt.Sprintf(a.T("Mostrando os primeiros %d. Refine a busca para ver os outros."), view.PickLimit)
+				}
+				return Inset(4, 8, 4, 8).Layout(gtx, T(th, msg).Sz(SmallText).C(ColMuted).Wrapping().W())
+			}
 			it := results[i]
 			key := keyOf(i, it)
 			parts := combos[key]

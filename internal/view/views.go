@@ -221,10 +221,10 @@ func (v *Views) ClassFamilies(l string, current int) []ClassFamily {
 	return v.s.classFamilies(l, current)
 }
 
-// RandomOpts lists the random options an item position can roll, sorted
-// by name (Min, Max 0: range unknown).
-func (v *Views) RandomOpts(item, pos int, l string) []OptLine {
-	return randomOptList(v.s.opt.Catalog, item, pos, l)
+// RandomOpts lists the random options an item can still take besides the
+// ones it has (have, their IDs), sorted by name (Min, Max 0: range unknown).
+func (v *Views) RandomOpts(item int, have []int, l string) []OptLine {
+	return randomOptList(v.s.opt.Catalog, item, have, l)
 }
 
 // CreatePaste stores the build code (and an optional text) on paste.rs and

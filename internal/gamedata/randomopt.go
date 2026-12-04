@@ -1,6 +1,7 @@
 package gamedata
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -44,6 +45,86 @@ func (o *ItemOpts) At(i int) []OptRange {
 		return nil
 	}
 	return o.Positions[i]
+}
+
+// Assign puts each option (ids, in the item's order) on a position that
+// rolls it, so a later position's option (P.ATQ on the second line of a
+// shadow piece) can be set before the first line has one. pos[i] is the
+// position of ids[i], -1 when no free position rolls it. Options keep the
+// earliest positions they can. With no per-position lists (only a count),
+// option i is at position i.
+func (o *ItemOpts) Assign(ids []int) []int {
+	pos := make([]int, len(ids))
+	if o == nil || len(o.Positions) == 0 {
+		for i := range pos {
+			pos[i] = -1
+			if i < o.Slots() {
+				pos[i] = i
+			}
+		}
+		return pos
+	}
+	rolls := func(p, id int) bool {
+		for _, r := range o.Positions[p] {
+			if r.ID == id {
+				return true
+			}
+		}
+		return false
+	}
+	owner := make([]int, len(o.Positions)) // position -> option index + 1
+	var try func(i int, seen []bool) bool
+	try = func(i int, seen []bool) bool { // augmenting path (bipartite matching)
+		for p := range o.Positions {
+			if seen[p] || !rolls(p, ids[i]) {
+				continue
+			}
+			seen[p] = true
+			if owner[p] == 0 || try(owner[p]-1, seen) {
+				owner[p] = i + 1
+				return true
+			}
+		}
+		return false
+	}
+	for i := range ids {
+		try(i, make([]bool, len(o.Positions)))
+	}
+	for i := range pos {
+		pos[i] = -1
+	}
+	for p, w := range owner {
+		if w > 0 {
+			pos[w-1] = p
+		}
+	}
+	return pos
+}
+
+// Order sorts an item's options ({id, value}) by the position each sits
+// in (see Assign), the ones no position takes last.
+func (o *ItemOpts) Order(opts [][2]int) {
+	ids := make([]int, len(opts))
+	for i, op := range opts {
+		ids[i] = op[0]
+	}
+	pos := o.Assign(ids)
+	idx := make([]int, len(opts))
+	for i := range idx {
+		idx[i] = i
+	}
+	key := func(i int) int {
+		if pos[i] < 0 {
+			return 1 << 20
+		}
+		return pos[i]
+	}
+	slices.SortStableFunc(idx, func(a, b int) int { return key(a) - key(b) })
+	sorted := make([][2]int, len(opts))
+	for i, k := range idx {
+		sorted[i] = opts[k]
+	}
+	copy(opts, sorted)
 }
 
 // Label is the option's text in a language with the value filled in

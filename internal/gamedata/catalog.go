@@ -268,9 +268,17 @@ func (j *Job) CanEquip(it *Item) bool {
 		if c == j.EquipTier || slices.Contains(tierSets[c], j.EquipTier) {
 			return true
 		}
+		if c == "Fourth" && expandedFourth[j.Code] {
+			return true
+		}
 	}
 	return false
 }
+
+// expandedFourth are the expanded 4th classes rAthena files with the 3rd
+// (their own crowns and boots say Third), which the game also lets wear
+// the "Classes 4" items (Manopla Sombria Magistral).
+var expandedFourth = map[string]bool{"JT_SHINKIRO": true, "JT_SHIRANUI": true, "JT_NIGHT_WATCH": true}
 
 // HasStats reports whether rAthena job tables were imported for this job.
 func (j *Job) HasStats() bool { return j.MaxBaseLv > 0 && len(j.BaseHP) > 0 }
