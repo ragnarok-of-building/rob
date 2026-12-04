@@ -102,6 +102,7 @@ type App struct {
 	shell  shellState
 	about  aboutState
 	mapTab mapTabState
+	cycle  cycleTabState
 	ba     baState
 	stats  statsState
 

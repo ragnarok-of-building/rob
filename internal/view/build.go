@@ -130,6 +130,9 @@ type buildView struct {
 	SPPct    int
 	Notes    []string // items removed by normalization (shown in the chat)
 	D        damageView
+	// Cycle is the Resumo's skill cycle against the target (nil without
+	// one).
+	Cycle *CycleView
 }
 
 type slotView struct {
@@ -314,6 +317,7 @@ func (s *Server) buildView(b calc.Build, l string) buildView {
 	if v.D.mon != nil {
 		v.D.Converters = converters(b, r, c, v.D.mon, v.D.atk, l)
 	}
+	v.Cycle = s.cycleView(b, r, v.D, l)
 	v.Families = s.classFamilies(l, b.Job)
 	return v
 }
