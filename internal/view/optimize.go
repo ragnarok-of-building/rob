@@ -350,7 +350,15 @@ func (s *Server) optimizeWith(ctx context.Context, b calc.Build, o OptOptions, l
 						continue // the item itself (at another refine) is not a swap
 					}
 					refine, grade := o.at(b, p.slots[0])
-					vals[j.p][j.k] = s.optScore(s.swapAt(b, p.slots[0], p.pool[j.k].ID, refine, grade), o.Goal)
+					it := p.pool[j.k]
+					vals[j.p][j.k] = s.optScore(s.swapAt(b, p.slots[0], it.ID, refine, grade), o.Goal)
+					// An item that gives nothing at this refine but grows with it
+					// (Mochila de Amistr: EXP and drop = refine ÷ 2) is listed as
+					// paying off at a higher refine.
+					if lr := min(laterRefine, calc.MaxRefine(p.slots[0])); vals[j.p][j.k] <= base*1.0005 && base > 0 &&
+						it.Refineable && lr > refine && scalesWithItem(it) {
+						later[j.p][j.k] = s.optScore(s.swapAt(b, p.slots[0], it.ID, lr, grade), o.Goal) / base
+					}
 					continue
 				}
 				nb := p.build(b, j.k)
@@ -456,7 +464,7 @@ feed:
 		// Enchants that only pay off at a higher refine or grade.
 		var lk []int
 		for k, r := range later[pi] {
-			if r > 1.003 && !statGoal(o.Goal) && p.pool[k].ID != p.current && !seen[optFamily(p.pool[k].Name.Get(l))] {
+			if r > 1.003 && (p.item || !statGoal(o.Goal)) && p.pool[k].ID != p.current && !seen[optFamily(p.pool[k].Name.Get(l))] {
 				lk = append(lk, k)
 			}
 		}
@@ -468,8 +476,12 @@ feed:
 				continue
 			}
 			seen[fam] = true
-			laterOpts = append(laterOpts, optOption{Item: viewItem(p.pool[k], l), Kind: kind, Gain: pct(vals[pi][k]), Later: true,
-				Slot: g.Slot, Index: p.index, Tiers: s.optTiers(p, vals[pi], fam, pct, kind, l)})
+			lo := optOption{Item: viewItem(p.pool[k], l), Kind: kind, Gain: pct(vals[pi][k]), Later: true,
+				Slot: g.Slot, Index: p.index, Tiers: s.optTiers(p, vals[pi], fam, pct, kind, l)}
+			if p.item { // optDetails measures its refines from here
+				lo.Refine, lo.Grade = o.at(b, g.Slot)
+			}
+			laterOpts = append(laterOpts, lo)
 		}
 		// Skill enchants that don't touch the chosen attack: measure each on
 		// the learned skill it boosts.

@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 
 	"ragnarok-of-building/internal/calc"
@@ -93,4 +94,40 @@ func TestRateGoalOptimize(t *testing.T) {
 		return
 	}
 	t.Error("no armor suggested for EXP")
+}
+
+// TestLaterItem: a Mochila de Amistr gives nothing at +0 (EXP and drop =
+// refine ÷ 2), so the optimizer by drop lists it as paying off at a higher
+// refine, with its steps, applied at one of them.
+func TestLaterItem(t *testing.T) {
+	const path = "../../data/gen/catalog.json.gz"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("no generated catalog")
+	}
+	c, err := gamedata.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := New(Options{Catalog: c})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := calc.Build{Job: 1, BaseLv: 200, JobLv: 50, Stats: [6]int{1, 1, 1, 1, 1, 1}}
+	calc.Normalize(&b, c)
+	res := v.Optimize(context.Background(), b, OptOptions{Goal: GoalDrop, Items: true}, "pt")
+	for _, g := range res.Groups {
+		if g.Slot != calc.Garment {
+			continue
+		}
+		for _, o := range g.Options {
+			if !o.Later || !strings.Contains(o.Item.Name, "Amistr") {
+				continue
+			}
+			if len(o.Steps) == 0 || o.Refine < 10 || o.Steps[len(o.Steps)-1].Gain != "+10%" {
+				t.Errorf("%s: refine %d, steps %+v", o.Item.Name, o.Refine, o.Steps)
+			}
+			return
+		}
+	}
+	t.Error("no Mochila de Amistr for drop at +0")
 }
