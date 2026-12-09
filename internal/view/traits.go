@@ -440,23 +440,24 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 	c := s.opt.Catalog
 	type stat struct {
 		label string
+		kind  string // "phys", "magic": only for that damage (damageKind)
 		get   func(calc.Result) float64
 	}
 	stats := []stat{
-		{"ATQ", func(r calc.Result) float64 { return float64(r.StatusATK + r.EquipATK) }},
-		{"ATQM", func(r calc.Result) float64 { return float64(r.MATKMax + r.EquipMATK) }},
-		{"P.ATQ", func(r calc.Result) float64 { return float64(r.PATK) }},
-		{"S.ATQM", func(r calc.Result) float64 { return float64(r.SMATK) }},
-		{"C.RATE", func(r calc.Result) float64 { return float64(r.CRATE) }},
-		{"Dano crítico %", func(r calc.Result) float64 { return float64(r.Bonuses["bCritAtkRate"]) }},
-		{"À distância %", func(r calc.Result) float64 { return float64(r.Bonuses["bLongAtkRate"]) }},
-		{"Corpo a corpo %", func(r calc.Result) float64 { return float64(r.Bonuses["bShortAtkRate"]) }},
-		{"Precisão", func(r calc.Result) float64 { return float64(r.HIT) }},
-		{"RES", func(r calc.Result) float64 { return float64(r.RES) }},
-		{"MRES", func(r calc.Result) float64 { return float64(r.MRES) }},
-		{"H.PLUS", func(r calc.Result) float64 { return float64(r.HPLUS) }},
-		{"HP", func(r calc.Result) float64 { return float64(r.HP) }},
-		{"SP", func(r calc.Result) float64 { return float64(r.SP) }},
+		{"ATQ", "phys", func(r calc.Result) float64 { return float64(r.StatusATK + r.EquipATK) }},
+		{"ATQM", "magic", func(r calc.Result) float64 { return float64(r.MATKMax + r.EquipMATK) }},
+		{"P.ATQ", "phys", func(r calc.Result) float64 { return float64(r.PATK) }},
+		{"S.ATQM", "magic", func(r calc.Result) float64 { return float64(r.SMATK) }},
+		{"C.RATE", "phys", func(r calc.Result) float64 { return float64(r.CRATE) }},
+		{"Dano crítico %", "phys", func(r calc.Result) float64 { return float64(r.Bonuses["bCritAtkRate"]) }},
+		{"À distância %", "phys", func(r calc.Result) float64 { return float64(r.Bonuses["bLongAtkRate"]) }},
+		{"Corpo a corpo %", "phys", func(r calc.Result) float64 { return float64(r.Bonuses["bShortAtkRate"]) }},
+		{"Precisão", "phys", func(r calc.Result) float64 { return float64(r.HIT) }},
+		{"RES", "", func(r calc.Result) float64 { return float64(r.RES) }},
+		{"MRES", "", func(r calc.Result) float64 { return float64(r.MRES) }},
+		{"H.PLUS", "", func(r calc.Result) float64 { return float64(r.HPLUS) }},
+		{"HP", "", func(r calc.Result) float64 { return float64(r.HP) }},
+		{"SP", "", func(r calc.Result) float64 { return float64(r.SP) }},
 	}
 	var rs []calc.Result
 	for _, cl := range cols {
@@ -466,6 +467,10 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 		return nil
 	}
 	label := "Dano esperado"
+	if s.cycleGoal(cols[0].Build, goal) {
+		label = "Dano por segundo do ciclo"
+	}
+	kind := s.damageKind(cols[0].Build)
 	switch goal {
 	case GoalPhysDef:
 		label = "HP efetivo (físico)"
@@ -524,6 +529,9 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 		}
 	}
 	for _, st := range stats {
+		if !kind.shows(st.kind) {
+			continue // ATQ for a magic skill, S.ATQM for a physical one
+		}
 		differs := false
 		for _, r := range rs[1:] {
 			differs = differs || st.get(r) != st.get(rs[0])
