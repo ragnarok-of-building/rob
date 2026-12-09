@@ -153,6 +153,9 @@ func (a *App) cycleSummary(gtx C, v view.BuildView, cv, ccv *view.CycleView) D {
 	if steps == 1 {
 		lap = fmt.Sprintf(a.T("em %s · 1 passo"), a.seconds(int(math.Round(cv.LapMs))))
 	}
+	if !cv.Lap.Steady() {
+		lap = "~" + lap
+	}
 	big := []layout.Widget{B(th, num(cv.Damage)).Sz(22).C(ColTitleText).W()}
 	lapRow := []layout.Widget{T(th, lap).C(ColLabel).W()}
 	dps := []layout.Widget{label("DPS do ciclo"), B(th, num(cv.DPS)).W()}
@@ -166,7 +169,15 @@ func (a *App) cycleSummary(gtx C, v view.BuildView, cv, ccv *view.CycleView) D {
 			dps = append(dps, arrow, B(th, num(ccv.DPS)).C(dc).W(), T(th, gainText(math.Round(cv.DPS), math.Round(ccv.DPS), a.Lang)).C(dc).W())
 		}
 	}
-	ws := []layout.Widget{title, Row(8, big...), Row(6, lapRow...), Row(4, dps...)}
+	ws := []layout.Widget{title, Row(8, big...), Row(6, lapRow...)}
+	if l := cv.Lap; !l.Steady() {
+		msg := fmt.Sprintf(a.T("Estimativa: as voltas não se repetem iguais (de %s a %s); a duração é a média."), a.seconds(l.MinMs), a.seconds(l.MaxMs))
+		if l.Period > 1 {
+			msg = fmt.Sprintf(a.T("Estimativa: as voltas alternam de %s a %s e se repetem a cada %d; a duração é a média."), a.seconds(l.MinMs), a.seconds(l.MaxMs), l.Period)
+		}
+		ws = append(ws, T(th, msg).Sz(SmallText).C(ColMuted).Wrapping().W())
+	}
+	ws = append(ws, Row(4, dps...))
 	if cv.MainDPS > 0 && cv.DPS > 0 {
 		main := a.T("Ataque básico")
 		if sk := a.V.Catalog().Skills[v.D.Atk.Skill]; sk != nil && v.D.Atk.Skill != 0 {

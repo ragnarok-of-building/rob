@@ -19,7 +19,10 @@ type CycleView struct {
 	Damage float64
 	LapMs  float64
 	DPS    float64
-	SP     int // per lap
+	// Lap: whether every lap takes the same time (else LapMs is the mean
+	// of laps that alternate, an estimate).
+	Lap calc.CycleLap
+	SP  int // per lap
 	// MainDPS is the main skill used alone (the Alvo tab's DPS), to set
 	// the cycle against.
 	MainDPS float64
@@ -110,9 +113,9 @@ func (s *Server) cycleView(b calc.Build, r calc.Result, d damageView, l string) 
 			cv.IdleStep = idx[i]
 		}
 	}
-	cv.LapMs = lap
-	if lap > 0 {
-		cv.DPS = cv.Damage * 1000 / lap
+	cv.LapMs, cv.Lap = lap.Ms, lap
+	if lap.Ms > 0 {
+		cv.DPS = cv.Damage * 1000 / lap.Ms
 	}
 	rounded := make([]float64, len(dmg))
 	for i, x := range dmg {
@@ -160,7 +163,8 @@ func (s *Server) cycleDamage(b calc.Build, r calc.Result) (dmg, lapMs float64, o
 		}
 	}
 	if ok {
-		_, lapMs = calc.CycleClock(ts, keys)
+		_, lap := calc.CycleClock(ts, keys)
+		lapMs = lap.Ms
 	}
 	return dmg, lapMs, ok
 }

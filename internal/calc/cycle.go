@@ -20,33 +20,78 @@ type CycleStepTime struct {
 // Ms is the time the step takes.
 func (s CycleStepTime) Ms() int { return s.WaitMs + s.CastMs + s.DelayMs }
 
-// cycleLaps is how many laps CycleClock runs before it reads one: by then
-// the cooldowns left over from one lap into the next have settled.
+// cycleLaps is how many laps CycleClock runs: the first half lets the
+// cooldowns left over from one lap into the next settle, the second is
+// read.
 const cycleLaps = 48
+
+// CycleLap is how long a lap of a cycle takes once it has been running.
+// When a cooldown does not fit the lap evenly the laps alternate (3,1 s,
+// 3,5 s, 3,1 s...): Ms is then their mean, Period how many laps the
+// pattern takes to repeat, and MinMs and MaxMs the shortest and longest
+// lap. Period 0: no pattern within half the laps read, Ms is the mean of
+// those laps; either way, an estimate (latam-ro-calc's super-cycle).
+type CycleLap struct {
+	Ms           float64
+	Period       int
+	MinMs, MaxMs int
+}
+
+// Steady: every lap takes the same time.
+func (l CycleLap) Steady() bool { return l.Period == 1 }
 
 // CycleClock times a cycle: ts are its steps' timings, in order, and keys
 // the skill each one is (a cooldown holds the steps of the same skill). It
 // gives the steps of a lap once the cycle has been running a while (the
-// cooldown a lap leaves weighs on the next) and the lap's length, the mean
-// of the last laps (ms). An empty cycle gives nothing.
-func CycleClock(ts []Timing, keys []int) ([]CycleStepTime, float64) {
+// cooldown a lap leaves weighs on the next) and the laps' length. An empty
+// cycle gives nothing.
+func CycleClock(ts []Timing, keys []int) ([]CycleStepTime, CycleLap) {
 	if len(ts) == 0 {
-		return nil, 0
+		return nil, CycleLap{}
 	}
 	var steps []CycleStepTime
-	var starts []int
+	var lens []int // the laps read
 	c := newCycleRun(ts, keys)
 	for lap := 0; lap < cycleLaps; lap++ {
-		starts = append(starts, c.ready)
+		start := c.ready
 		steps = steps[:0]
 		for i := range ts {
 			st, _ := c.step(i)
 			steps = append(steps, st)
 		}
+		if lap >= cycleLaps/2 {
+			lens = append(lens, c.ready-start)
+		}
 	}
-	const mean = cycleLaps / 2
-	lapMs := float64(c.ready-starts[cycleLaps-mean]) / mean
-	return steps, lapMs
+	return steps, lapOf(lens)
+}
+
+// lapOf reads the laps' lengths: the shortest pattern they repeat and its
+// mean, or the mean of them all when none repeats.
+func lapOf(lens []int) CycleLap {
+	l := CycleLap{MinMs: lens[0], MaxMs: lens[0]}
+	for _, n := range lens {
+		l.MinMs, l.MaxMs = min(l.MinMs, n), max(l.MaxMs, n)
+	}
+	mean := func(xs []int) float64 {
+		sum := 0
+		for _, x := range xs {
+			sum += x
+		}
+		return float64(sum) / float64(len(xs))
+	}
+next:
+	for p := 1; p <= len(lens)/2; p++ {
+		for i := p; i < len(lens); i++ {
+			if lens[i] != lens[i-p] {
+				continue next
+			}
+		}
+		l.Period, l.Ms = p, mean(lens[len(lens)-p:])
+		return l
+	}
+	l.Ms = mean(lens)
+	return l
 }
 
 // CycleKill runs the cycle from the start (nothing on cooldown) until the
