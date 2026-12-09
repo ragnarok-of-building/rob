@@ -18,9 +18,6 @@ type toastState struct {
 	at  time.Time // when it was asked for; zero until its first frame
 }
 
-// colToast is the toast's green, light and dark theme alike.
-var colToast = rgb(0x2e7d32)
-
 // Toast shows msg in a green notice for a moment, replacing the one shown.
 // It runs on the frame's goroutine (an event handler).
 func (a *App) Toast(msg string) {
@@ -47,7 +44,8 @@ func (a *App) layoutToast(gtx C) {
 	g.Constraints.Min = image.Point{}
 	g.Constraints.Max.X = min(size.X-gtx.Dp(40), gtx.Dp(520))
 	m := op.Record(gtx.Ops)
-	d := Box{Bg: colToast, Line: colToast, Radius: 4, Pad: Inset(8, 16, 8, 16)}.Layout(g, func(gtx C) D {
+	green := rgb(0x2e7d32) // the same in the dark theme (dark.go)
+	d := Box{Bg: green, Line: green, Radius: 4, Pad: Inset(8, 16, 8, 16)}.Layout(g, func(gtx C) D {
 		return B(a.Th, t.msg).C(rgb(0xffffff)).Wrapping().W()(gtx)
 	})
 	call := m.Stop()
