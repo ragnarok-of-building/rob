@@ -58,8 +58,8 @@ func TestResumoCycleTab(t *testing.T) {
 		t.Fatalf("cycle %v (list open: %v), want [%d %d 0] with the list open", got, a.cycle.adding, eg, fi)
 	}
 	// The green notice names the step just added.
-	if want := "Passo 3 adicionado ao ciclo: Ataque básico"; a.toast.msg != want {
-		t.Errorf("toast %q, want %q", a.toast.msg, want)
+	if want := "Passo 3 adicionado ao ciclo: Ataque básico"; a.cycle.added != want {
+		t.Errorf("notice %q, want %q", a.cycle.added, want)
 	}
 	step(func() { a.cycle.add.Click() }) // Voltar
 	if a.cycle.adding {

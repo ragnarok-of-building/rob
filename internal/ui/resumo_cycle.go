@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -30,7 +31,14 @@ type cycleTabState struct {
 	up, down   []widget.Clickable
 	del        []widget.Clickable
 	opts       map[int]*widget.Clickable
+	// added: the step just added, said in green in the list for addedFor;
+	// addedAt is set at its first frame.
+	added   string
+	addedAt time.Time
 }
+
+// addedFor is how long the list says which step was just added.
+const addedFor = 2500 * time.Millisecond
 
 // editCycle changes the build's cycle on a copy (the view still holds the
 // old one).
@@ -426,7 +434,7 @@ func (a *App) cycleAdd(gtx C, cv *view.CycleView) D {
 			if id != 0 {
 				name += " " + a.T("Nv.") + " " + strconv.Itoa(o.Level)
 			}
-			a.Toast(fmt.Sprintf(a.T("Passo %d adicionado ao ciclo: %s"), len(a.Build().Cycle), name))
+			s.added, s.addedAt = fmt.Sprintf(a.T("Passo %d adicionado ao ciclo: %s"), len(a.Build().Cycle), name), time.Time{}
 		}
 	}
 	head := func(gtx C) D {
@@ -509,7 +517,27 @@ func (a *App) cycleAdd(gtx C, cv *view.CycleView) D {
 			return Col(0, ws...)(gtx)
 		})
 	}
-	return Col(6, head, search, cols, list,
+	// The step just added, in green under the title, for a moment.
+	added := func(gtx C) D {
+		if s.added == "" {
+			return D{}
+		}
+		if s.addedAt.IsZero() {
+			s.addedAt = gtx.Now
+		}
+		end := s.addedAt.Add(addedFor)
+		if !gtx.Now.Before(end) {
+			s.added = ""
+			return D{}
+		}
+		gtx.Execute(op.InvalidateCmd{At: end})
+		green := rgb(0x2e7d32) // the same in the dark theme (dark.go)
+		return Box{Bg: green, Line: green, Radius: 3, Pad: Inset(5, 8, 5, 8)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return B(th, s.added).C(rgb(0xffffff)).Wrapping().W()(gtx)
+		})
+	}
+	return Col(6, head, added, search, cols, list,
 		T(th, a.T("Só as skills que dão dano e que o build aprendeu, no nível aprendido. A mesma skill pode entrar mais de uma vez; se a recarga ainda não acabou, o passo espera.")).Sz(SmallText).C(ColMuted).Wrapping().W(),
 	)(gtx)
 }
