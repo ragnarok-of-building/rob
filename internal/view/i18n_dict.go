@@ -405,7 +405,7 @@ var dict = map[string][2]string{
 	"pontos de traço insuficientes":                     {"not enough trait points", "puntos de rasgo insuficientes"},
 
 	// ---- buffs window ----
-	"Suporte": {"Support", "Soporte"}, "Próprios": {"Self", "Propios"}, "Consumíveis": {"Consumables", "Consumibles"}, "Outros": {"Others", "Otros"},
+	"Suporte": {"Support", "Soporte"}, "Próprios": {"Self", "Propios"}, "Consumíveis": {"Consumables", "Consumibles"}, "Outros": {"Others", "Otros"}, "EXP e drop": {"EXP and drop", "EXP y drop"},
 	"Bênção": {"Blessing", "Bendición"}, "Clementia (bônus extra da Bênção)": {"Clementia (extra Blessing bonus)", "Clementia (bono extra de Bendición)"},
 	"Aumentar Agilidade": {"Increase Agility", "Aumentar Agilidad"}, "Glória (SOR +30)": {"Gloria (LUK +30)", "Gloria (SUE +30)"},
 	"Impositio Manus": {"Impositio Manus", "Impositio Manus"}, "Expiatio": {"Expiatio", "Expiatio"}, "Concentrar": {"Improve Concentration", "Concentración"},
@@ -1115,6 +1115,17 @@ var dict = map[string][2]string{
 	"Histórico de mudanças do build": {"The build's change history", "Historial de cambios de la build"},
 	// ---- damage measured on the cycle ----
 	"Dano por segundo do ciclo":      {"Cycle damage per second", "Daño por segundo del ciclo"},
+	"EXP":                            {"EXP", "EXP"},
+	"Drop":                           {"Drop", "Drop"},
+	"Melhor EXP":                     {"Best EXP", "Mejor EXP"},
+	"Melhor drop":                    {"Best drop", "Mejor drop"},
+	"pela EXP":                       {"by EXP", "por la EXP"},
+	"pelo drop":                      {"by drop", "por el drop"},
+	"EXP atual":                      {"Current EXP", "EXP actual"},
+	"Drop atual":                     {"Current drop", "Drop actual"},
+	"Dano do ciclo":                  {"Cycle damage", "Daño del ciclo"},
+	"Melhor dano do ciclo":           {"Best cycle damage", "Mejor daño del ciclo"},
+	"pelo dano do ciclo":             {"by cycle damage", "por el daño del ciclo"},
 	"Mata em 1 volta":                {"Kills in 1 lap", "Mata en 1 vuelta"},
 	"Voltas p/ matar, média do mapa": {"Laps to kill, map average", "Vueltas para matar, media del mapa"},
 	"por volta":                      {"per lap", "por vuelta"},

@@ -532,6 +532,10 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 		label = "Crítico"
 	case GoalCritDmg:
 		label = "Dano crítico"
+	case GoalExp:
+		label = "EXP"
+	case GoalDrop:
+		label = "Drop"
 	case GoalCast:
 		label = "Conjuração variável"
 	case GoalFixed:

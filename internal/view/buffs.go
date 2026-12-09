@@ -1,6 +1,7 @@
 package view
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -245,8 +246,39 @@ func buffGroups(b calc.Build, c *gamedata.Catalog, l string) []buffGroup {
 				}
 			}
 		}
+		// EXP and drop: the manuals, the gums and VIP, each with its %.
+		g := buffGroup{Name: "EXP e drop"}
+		for _, ri := range calc.RateItems(c) {
+			key := calc.ConsumableKey(ri.Item.ID)
+			v := b.Buffs[key]
+			g.Items = append(g.Items, buffItem{Key: key, Label: rateLabel(ri, l), ItemID: ri.Item.ID, Excl: calc.ConsumableExcl(ri.Item.ID), Value: v, ValueStr: strconv.Itoa(v)})
+			if v > 0 {
+				g.Active++
+				g.Open = true
+			}
+		}
+		if len(g.Items) > 0 {
+			out = append(out, g)
+		}
 	}
 	return out
+}
+
+// rateLabel is a rate item's name with what it gives: "Goma de Mascar
+// (drop +100%)"; VIP is "VIP", every length giving the same.
+func rateLabel(ri calc.RateItem, l string) string {
+	name := ri.Item.Name.Get(l)
+	if ri.Exp > 0 && ri.Drop > 0 {
+		name = "VIP"
+	}
+	var parts []string
+	if ri.Exp > 0 {
+		parts = append(parts, fmt.Sprintf("EXP +%d%%", ri.Exp))
+	}
+	if ri.Drop > 0 {
+		parts = append(parts, fmt.Sprintf("drop +%d%%", ri.Drop))
+	}
+	return name + " (" + strings.Join(parts, ", ") + ")"
 }
 
 // stateSkillAlias: formula states whose latam-ro-calc name is not the

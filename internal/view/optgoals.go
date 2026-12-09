@@ -18,6 +18,8 @@ const (
 	GoalFixed   = "fixed"   // fixed cast of the attack's skill left (to close it)
 	GoalCrit    = "crit"    // CRIT (chance)
 	GoalCritDmg = "critdmg" // critical damage % (bCritAtkRate)
+	GoalExp     = "exp"     // EXP % (calc.Rates: gear, manuals, VIP), against the target if any
+	GoalDrop    = "drop"    // drop %, the same
 )
 
 // crateBase is added to C.RATE when it is scored: it is small, and 0 in many
@@ -69,6 +71,18 @@ var statGoals = map[string]statGoalDef{
 		gain: func(d float64, l string) string { return signedNum(d, 1, "", l) }},
 	GoalCritDmg: {raw: func(_ *Server, _ calc.Build, r calc.Result) float64 { return float64(r.Bonuses["bCritAtkRate"]) },
 		offset: crateBase, step: 1,
+		text: func(v float64, l string) string { return signedNum(v, 0, "%", l) },
+		gain: func(d float64, l string) string { return signedNum(d, 0, "%", l) }},
+	GoalExp: {raw: func(s *Server, b calc.Build, r calc.Result) float64 {
+		exp, _ := calc.Rates(r, s.opt.Catalog.Monster(b.Target))
+		return float64(exp)
+	}, offset: crateBase, step: 1,
+		text: func(v float64, l string) string { return signedNum(v, 0, "%", l) },
+		gain: func(d float64, l string) string { return signedNum(d, 0, "%", l) }},
+	GoalDrop: {raw: func(s *Server, b calc.Build, r calc.Result) float64 {
+		_, drop := calc.Rates(r, s.opt.Catalog.Monster(b.Target))
+		return float64(drop)
+	}, offset: crateBase, step: 1,
 		text: func(v float64, l string) string { return signedNum(v, 0, "%", l) },
 		gain: func(d float64, l string) string { return signedNum(d, 0, "%", l) }},
 	// Variable cast: raw is the share removed; the text is what is left.
