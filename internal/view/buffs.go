@@ -266,11 +266,11 @@ func buffGroups(b calc.Build, c *gamedata.Catalog, l string) []buffGroup {
 }
 
 // rateLabel is a rate item's name with what it gives: "Goma de Mascar
-// (drop +100%)"; VIP is one, every length giving the same.
+// (drop +100%)"; the VIPs by their lengths (calc.VipLabels).
 func rateLabel(ri calc.RateItem, l string) string {
 	name := ri.Item.Name.Get(l)
-	if ri.Exp > 0 && ri.Drop > 0 {
-		name = tr(l, "VIP (1, 7 ou 30 dias)") // every length gives the same
+	if v, ok := calc.VipLabels[ri.Item.ID]; ok {
+		name = tr(l, v) // the short one stands for 1 to 10 days
 	}
 	var parts []string
 	if ri.Exp > 0 {

@@ -405,7 +405,7 @@ var dict = map[string][2]string{
 	"pontos de traço insuficientes":                     {"not enough trait points", "puntos de rasgo insuficientes"},
 
 	// ---- buffs window ----
-	"Suporte": {"Support", "Soporte"}, "Próprios": {"Self", "Propios"}, "Consumíveis": {"Consumables", "Consumibles"}, "Outros": {"Others", "Otros"}, "EXP e drop": {"EXP and drop", "EXP y drop"}, "VIP (1, 7 ou 30 dias)": {"VIP (1, 7 or 30 days)", "VIP (1, 7 o 30 días)"},
+	"Suporte": {"Support", "Soporte"}, "Próprios": {"Self", "Propios"}, "Consumíveis": {"Consumables", "Consumibles"}, "Outros": {"Others", "Otros"}, "EXP e drop": {"EXP and drop", "EXP y drop"}, "VIP (30 dias)": {"VIP (30 days)", "VIP (30 días)"}, "VIP (1 a 10 dias)": {"VIP (1 to 10 days)", "VIP (1 a 10 días)"},
 	"Bênção": {"Blessing", "Bendición"}, "Clementia (bônus extra da Bênção)": {"Clementia (extra Blessing bonus)", "Clementia (bono extra de Bendición)"},
 	"Aumentar Agilidade": {"Increase Agility", "Aumentar Agilidad"}, "Glória (SOR +30)": {"Gloria (LUK +30)", "Gloria (SUE +30)"},
 	"Impositio Manus": {"Impositio Manus", "Impositio Manus"}, "Expiatio": {"Expiatio", "Expiatio"}, "Concentrar": {"Improve Concentration", "Concentración"},

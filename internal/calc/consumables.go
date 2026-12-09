@@ -152,8 +152,9 @@ func applyConsumables(b *Build, c *gamedata.Catalog, env *latamEnv, bonus, extra
 
 // Rate items: EXP and drop boosts (LATAM values, from their descriptions).
 // The manuals are one status (rAthena SC_EXPBOOST) and the gums another
-// (SC_ITEMBOOST): the strongest of each counts. VIP is the account's, the
-// same at every length, and stacks with both.
+// (SC_ITEMBOOST): the strongest of each counts. VIP is the account's: the
+// 30-day one and a short one (1 to 10 days, one buff) stack with each other
+// and with both, +20% EXP and drop each.
 var rateItems = []struct {
 	Item, Exp, Drop int
 	Excl            string
@@ -164,10 +165,18 @@ var rateItems = []struct {
 	{12412, 0, 200, DropBoostExcl}, // Super Chiclete
 	{12210, 0, 100, DropBoostExcl}, // Goma de Mascar
 	{vipItem, 20, 20, ""},
+	{vipShortItem, 20, 20, ""},
 }
 
-// vipItem stands for VIP: "VIP (30 dias)", as every length gives the same.
-const vipItem = 23207
+// The VIPs: "VIP (30 dias)", and "VIP (7 dias)" for the short ones (1 to 10
+// days give the same buff).
+const (
+	vipItem      = 23207
+	vipShortItem = 23213
+)
+
+// VipLabels name the VIPs in the Buffs window (Portuguese, translated).
+var VipLabels = map[int]string{vipItem: "VIP (30 dias)", vipShortItem: "VIP (1 a 10 dias)"}
 
 // The exclusive groups of the rate items.
 const (

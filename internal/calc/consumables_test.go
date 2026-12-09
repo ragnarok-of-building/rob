@@ -75,24 +75,25 @@ func TestASPDConsumables(t *testing.T) {
 	}
 }
 
-// EXP and drop: the strongest manual and gum count, VIP stacks with both.
+// EXP and drop: the strongest manual and gum count; the 30-day VIP and the
+// short one stack with each other and with both.
 func TestRateItems(t *testing.T) {
 	c := &gamedata.Catalog{
 		Jobs:  map[int]*gamedata.Job{1: {ID: 1, Code: "JT_SWORDMAN", Parent: -1}},
-		Items: map[int]*gamedata.Item{12208: {ID: 12208}, 14533: {ID: 14533}, 12210: {ID: 12210}, vipItem: {ID: vipItem}},
+		Items: map[int]*gamedata.Item{12208: {ID: 12208}, 14533: {ID: 14533}, 12210: {ID: 12210}, vipItem: {ID: vipItem}, vipShortItem: {ID: vipShortItem}},
 	}
-	if n, m := len(Consumables(c)), len(RateItems(c)); n != 0 || m != 4 {
-		t.Errorf("consumables %d, rate items %d: want 0 and 4 (in a group of their own)", n, m)
+	if n, m := len(Consumables(c)), len(RateItems(c)); n != 0 || m != 5 {
+		t.Errorf("consumables %d, rate items %d: want 0 and 5 (in a group of their own)", n, m)
 	}
 	if ConsumableExcl(12208) != ExpBoostExcl || ConsumableExcl(12210) != DropBoostExcl || ConsumableExcl(vipItem) != "" {
 		t.Error("exclusive groups")
 	}
 	b := Build{Job: 1, BaseLv: 200, Buffs: map[string]int{
-		ConsumableKey(12208): 1, ConsumableKey(14533): 1, ConsumableKey(12210): 1, ConsumableKey(vipItem): 1,
+		ConsumableKey(12208): 1, ConsumableKey(14533): 1, ConsumableKey(12210): 1, ConsumableKey(vipItem): 1, ConsumableKey(vipShortItem): 1,
 	}}
 	bonus, extra := map[string]int{}, map[string]int{}
 	applyConsumables(&b, c, newLatamEnv(b, c), bonus, extra)
-	if extra["bExpAddRace RC_All"] != 120 || extra["bDropAddRace RC_All"] != 120 {
-		t.Errorf("EXP %d (want 100 + 20), drop %d (want 100 + 20)", extra["bExpAddRace RC_All"], extra["bDropAddRace RC_All"])
+	if extra["bExpAddRace RC_All"] != 140 || extra["bDropAddRace RC_All"] != 140 {
+		t.Errorf("EXP %d (want 100 + 20 + 20, the two VIPs stacking), drop %d (want 100 + 20 + 20)", extra["bExpAddRace RC_All"], extra["bDropAddRace RC_All"])
 	}
 }

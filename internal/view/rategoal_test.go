@@ -52,7 +52,7 @@ func TestRateGoals(t *testing.T) {
 			if it.ItemID == gum && it.Label == "Goma de Mascar (drop +100%)" && it.Value == 1 {
 				found = true
 			}
-			if it.ItemID == vip && it.Label != "VIP (1, 7 ou 30 dias) (EXP +20%, drop +20%)" {
+			if it.ItemID == vip && it.Label != "VIP (30 dias) (EXP +20%, drop +20%)" {
 				t.Errorf("VIP label %q", it.Label)
 			}
 		}
