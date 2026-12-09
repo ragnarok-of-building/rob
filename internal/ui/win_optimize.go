@@ -208,7 +208,13 @@ func (a *App) optimizeBody(gtx C) D {
 		},
 	}
 	if res != nil && res.Traits != nil {
-		kids = append(kids, a.optTraits(res.Traits))
+		top := 0.0 // the list's best gain: its groups come biggest first
+		for _, g := range res.Groups {
+			if len(g.Options) > 0 && !g.Options[0].Later {
+				top = max(top, view.GainPct(g.Options[0].Gain))
+			}
+		}
+		kids = append(kids, a.optTraits(res.Traits, top))
 	}
 	if res != nil {
 		kids = append(kids, a.optResult(*res))

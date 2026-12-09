@@ -227,13 +227,14 @@ func (v *Views) RandomOpts(item int, have []int, l string) []OptLine {
 	return randomOptList(v.s.opt.Catalog, item, have, l)
 }
 
-// CreatePaste stores the build code (and an optional text) on paste.rs and
-// returns the link.
+// CreatePaste stores the build code (and an optional text) on dpaste.com and
+// returns the paste's ID.
 func (v *Views) CreatePaste(ctx context.Context, code, text string) (string, error) {
 	return v.s.createPaste(ctx, code, text)
 }
 
-// ReadPaste returns the build code in a paste.rs link.
+// ReadPaste returns the build code in a paste: its ID, its dpaste link or a
+// simulator link with "#p=ID".
 func (v *Views) ReadPaste(ctx context.Context, link string) (string, error) {
 	code, _, err := v.s.readPaste(ctx, link)
 	return code, err
@@ -245,6 +246,10 @@ func FindBuildCode(text string) string { return findBuildCode([]byte(strings.Tri
 // EncodeBuild and DecodeBuild are the share codes.
 func EncodeBuild(b calc.Build) string            { return encodeBuild(b) }
 func DecodeBuild(code string) (calc.Build, bool) { return decodeBuild(code) }
+
+// GainPct reads a gain as the optimizer writes it ("+12,5%") as a number
+// (12.5).
+func GainPct(text string) float64 { return gainPct(text) }
 
 // Tr translates an interface text (Portuguese key) to the language l.
 func Tr(l, s string) string { return tr(l, s) }

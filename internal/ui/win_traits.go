@@ -17,15 +17,16 @@ import (
 // distribution found, each with its own trait enchants picked again.
 
 type traitsState struct {
-	open     widget.Clickable // the status window's and the optimizer's button
-	openOpt  widget.Clickable
-	run      widget.Clickable
-	goal     Select
-	goalVal  string
-	any      Checkbox
-	anyLevel bool
-	apply    [8]widget.Clickable
-	optApply widget.Clickable
+	open      widget.Clickable // the status window's and the optimizer's button
+	openOpt   widget.Clickable
+	run       widget.Clickable
+	goal      Select
+	goalVal   string
+	any       Checkbox
+	anyLevel  bool
+	apply     [8]widget.Clickable
+	optApply  widget.Clickable
+	applyBest widget.Clickable // the summary's
 
 	res  *view.TraitView
 	key  string // build of res, to say when it is stale
@@ -88,6 +89,19 @@ func (a *App) traitsText(tr [6]int) string {
 	return strings.Join(out, " · ")
 }
 
+// changeWidgets are the values that change from now to to, each as
+// "POW 0 → 100" with the new value bold.
+func (a *App) changeWidgets(names [6]string, now, to [6]int) []layout.Widget {
+	th := a.Th
+	var ws []layout.Widget
+	for i := range to {
+		if to[i] != now[i] {
+			ws = append(ws, Row(4, T(th, a.T(names[i])).C(ColLabel).W(), T(th, fmt.Sprintf("%d →", now[i])).W(), B(th, fmt.Sprint(to[i])).W()))
+		}
+	}
+	return ws
+}
+
 func (a *App) traitsBody(gtx C) D {
 	th, s := a.Th, &a.traits
 	if s.run.Clicked(gtx) {
@@ -140,12 +154,20 @@ func (a *App) traitsBody(gtx C) D {
 		// A column belongs to the build it was made for: on other gear its
 		// enchants would go to the wrong item.
 		stale := key != view.EncodeBuild(a.Build())
+		best := -1 // the last column is the best found, marked when it gains
+		if n > 1 && res.Cols[n-1].Gain.Better {
+			best = n - 1
+		}
 		for i := range min(n, len(s.apply)) {
 			if i > 0 && s.apply[i].Clicked(gtx) && !stale && !busy {
 				tr, enc := res.Cols[i].Traits, res.Cols[i].Enchants
 				a.SetBuild(a.V.ApplyTraits(a.Build(), tr, enc))
 				a.Say(a.T("Talentos e encantamentos aplicados."), false)
 			}
+		}
+		if s.applyBest.Clicked(gtx) && best > 0 && !stale && !busy {
+			a.SetBuild(a.V.ApplyTraits(a.Build(), res.Cols[best].Traits, res.Cols[best].Enchants))
+			a.Say(a.T("Talentos e encantamentos aplicados."), false)
 		}
 		head := fmt.Sprintf("%s: %s · %s: %d · %s", a.T("Alvo"), res.Target, a.T("pontos"), res.Budget, fmt.Sprintf(a.T("%d distribuições testadas"), res.Tested))
 		if res.Used > res.Budget {
@@ -157,25 +179,29 @@ func (a *App) traitsBody(gtx C) D {
 		if !busy && stale {
 			head += " · " + a.T("o build mudou: calcule de novo")
 		}
+		kids = append(kids, T(th, head).Sz(SmallText).C(ColLabel).Wrapping().W())
+		if best > 0 {
+			c := res.Cols[best]
+			kids = append(kids, a.bestSummary(res.Tested, c.Gain.Diff, res.Rows, best,
+				a.changeWidgets(traitNames, res.Cols[0].Traits, c.Traits), &s.applyBest, stale || busy))
+		}
 		kids = append(kids,
-			T(th, head).Sz(SmallText).C(ColLabel).Wrapping().W(),
 			func(gtx C) D {
-				return compareGrid(gtx, n, layout.Start, nil, func(gtx C, i int) D { return a.traitCol(gtx, res.Cols[i], i, stale || busy) })
+				return compareGrid(gtx, n, layout.Start, nil, func(gtx C, i int) D { return a.traitCol(gtx, res.Cols[i], i, best, stale || busy) })
 			},
 			func(gtx C) D {
-				return a.compareTable(gtx, &view.CompareView{Cols: make([]view.CompareCol, n), Rows: res.Rows})
+				return a.compareTableBest(gtx, &view.CompareView{Cols: make([]view.CompareCol, n), Rows: res.Rows}, best)
 			},
 		)
 	}
 	return Col(6, kids...)(gtx)
 }
 
-func (a *App) traitCol(gtx C, c view.TraitCol, i int, off bool) D {
+// traitCol is one distribution (best: the column marked as the best found,
+// -1 none).
+func (a *App) traitCol(gtx C, c view.TraitCol, i, best int, off bool) D {
 	th := a.Th
-	rows := []layout.Widget{
-		B(th, c.Title).W(),
-		T(th, a.traitsText(c.Traits)).Wrapping().W(),
-	}
+	rows := []layout.Widget{T(th, a.traitsText(c.Traits)).Wrapping().W()}
 	for _, e := range c.Enchants {
 		t := T(th, e.Name+" ("+e.SlotLabel+")").Sz(SmallText).C(ColMuted)
 		if e.Changed {
@@ -185,21 +211,21 @@ func (a *App) traitCol(gtx C, c view.TraitCol, i int, off bool) D {
 	}
 	if i > 0 {
 		rows = append(rows, func(gtx C) D {
-			return Button{Label: a.T("Aplicar"), Disabled: off}.Layout(gtx, th, &a.traits.apply[min(i, len(a.traits.apply)-1)])
+			b := Button{Label: a.T("Aplicar")}
+			if i == best {
+				b = fillButton(a.T("Aplicar"), ColFillUp)
+			}
+			b.Disabled = off
+			return b.Layout(gtx, th, &a.traits.apply[min(i, len(a.traits.apply)-1)])
 		})
 	}
-	bg := ColPanel
-	if i == 0 {
-		bg = rgb(0xf6f8fc)
-	}
-	return Box{Bg: bg, Line: ColListBorder, Pad: Inset(4, 5, 4, 5)}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return Col(3, rows...)(gtx)
-	})
+	return a.bestCard(gtx, c.Title, i == best, i == 0, rows)
 }
 
-// optTraits is the optimizer's suggestion about traits.
-func (a *App) optTraits(c *view.TraitCol) layout.Widget {
+// optTraits is the optimizer's suggestion about traits, on a green card
+// over the results: what each trait goes to and the gain, marked MAIOR
+// GANHO when no swap in the list gains more (top: the list's best, in %).
+func (a *App) optTraits(c *view.TraitCol, top float64) layout.Widget {
 	th, s := a.Th, &a.traits
 	return func(gtx C) D {
 		// On other gear its enchants would go to the wrong item; applied,
@@ -216,22 +242,37 @@ func (a *App) optTraits(c *view.TraitCol) layout.Widget {
 		if s.openOpt.Clicked(gtx) {
 			a.showTraits()
 		}
-		text := a.traitsText(c.Traits)
+		head := []layout.FlexChild{}
+		if view.GainPct(c.Gain.Diff) >= top {
+			head = append(head, layout.Rigid(badge(th, a.T("MAIOR GANHO"), ColFillUp)), layout.Rigid(Gap(8, 0)))
+		}
+		head = append(head,
+			layout.Flexed(1, B(th, a.T("Mudando os talentos")).Sz(14).W()),
+			layout.Rigid(B(th, c.Gain.Diff).Sz(20).C(ColUp).W()),
+		)
+		changes := a.changeWidgets(traitNames, now.Traits, c.Traits)
+		var ench []string
 		for _, e := range c.Enchants {
 			if e.Changed {
-				text += " · " + e.Name + " (" + e.SlotLabel + ")"
+				ench = append(ench, e.Name+" ("+e.SlotLabel+")")
 			}
 		}
-		return Box{Bg: ColPanel, Line: ColListBorder, Pad: Inset(4, 6, 4, 6)}.Layout(gtx, func(gtx C) D {
+		apply := fillButton(a.T("Aplicar talentos"), ColFillUp)
+		apply.Disabled = off
+		rows := []layout.Widget{
+			func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, head...) },
+			Row(14, changes...),
+		}
+		if len(ench) > 0 {
+			rows = append(rows, T(th, a.T("Encantamentos")+": "+strings.Join(ench, " · ")).Sz(SmallText).Wrapping().W())
+		}
+		rows = append(rows, Row(6,
+			func(gtx C) D { return apply.Layout(gtx, th, &s.optApply) },
+			func(gtx C) D { return Button{Label: a.T("Comparar talentos")}.Layout(gtx, th, &s.openOpt) },
+		))
+		return Box{Bg: ColUpBg, Line: ColUp, Radius: 4, Pad: Inset(8, 10, 8, 10)}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return Col(3,
-				Row(6, B(th, a.T("Mudando os talentos")).W(), B(th, c.Gain.Diff).C(ColUp).W()),
-				T(th, text).Sz(SmallText).Wrapping().W(),
-				Row(6,
-					func(gtx C) D { return Button{Label: a.T("Aplicar"), Disabled: off}.Layout(gtx, th, &s.optApply) },
-					func(gtx C) D { return Button{Label: a.T("Comparar talentos")}.Layout(gtx, th, &s.openOpt) },
-				),
-			)(gtx)
+			return Col(6, rows...)(gtx)
 		})
 	}
 }

@@ -39,6 +39,10 @@ var (
 	ColGrade      = rgb(0xb5179e)
 	ColCompare    = rgb(0xa86f00) // the equipment window's comparison (amber)
 	ColCompareBg  = rgb(0xfff4d6)
+	ColUpBg       = rgb(0xe8f5ea) // behind a gain that stands out (the best found)
+	ColFillSave   = rgb(0x2f6fd6) // filled buttons (ColOnFill text): what to do now,
+	ColFillUp     = rgb(0x1d7a2a) // apply the best found,
+	ColFillWarn   = rgb(0x9a6500) // spend the points left
 	ColAuto       = rgb(0x6b3fa0) // a skill the gear casts by itself (purple)
 	ColAutoLight  = rgb(0xa98bd4) // a second autocast
 	ColSkillPart  = rgb(0x5b86cf) // the skill's own share next to its autocasts

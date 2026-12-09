@@ -99,15 +99,10 @@ func (a *App) equipBody(gtx C) D {
 	middle := []string{v.JobName, a.T("Sombra"), a.T("Visual")}
 	return Col(0,
 		func(gtx C) D {
-			// The tabs reach the window's edges (the body has 8px sides).
-			gtx.Constraints.Max.X += gtx.Dp(16)
-			st := op.Offset(image.Pt(-gtx.Dp(8), -gtx.Dp(6))).Push(gtx.Ops)
 			d, i, ok := s.tabs.Layout(gtx, th, tabs, s.tab)
-			st.Pop()
 			if ok {
 				s.tab = i
 			}
-			d.Size.Y -= gtx.Dp(6)
 			return d
 		},
 		Gap(0, 6),

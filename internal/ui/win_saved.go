@@ -181,6 +181,8 @@ func (a *App) saveBuild(ask bool) {
 			return
 		}
 		a.savedID = e.ID
+		a.nameID = "" // the name may have changed
+		a.markBase()
 		a.needSave = true
 		a.Say(fmt.Sprintf(a.T(`Build "%s" salvo.`), e.Name), false)
 	}
@@ -462,7 +464,26 @@ func (a *App) importSavedFile(raw []byte) {
 	a.Say(fmt.Sprintf(a.T("%s build(s) importado(s)."), strconv.Itoa(n)), false)
 }
 
-// importText opens a pasted link, paste.rs link or code.
+// openPaste reads a paste (its ID, its dpaste link or a short link with
+// "#p=ID") and opens the build in it, as a new build unless keep is true.
+func (a *App) openPaste(link string, keep bool) {
+	a.Say(a.T("Lendo o paste…"), false)
+	go func() {
+		code, err := a.V.ReadPaste(context.Background(), link)
+		a.later(func() {
+			if err != nil {
+				a.Say(a.T("Não deu para ler o paste: ")+err.Error(), true)
+			} else if !a.openCode(code, keep) {
+				a.Say(a.T("Cole um link ou código de build."), true)
+			}
+		})
+	}()
+}
+
+// OpenSharedPaste opens the build of a short link ("#p=ID") as a new build.
+func (a *App) OpenSharedPaste(id string) { a.later(func() { a.openPaste(id, false) }) }
+
+// importText opens a pasted link, short link, dpaste link or code.
 func (a *App) importText(v string, keep bool) {
 	v = strings.TrimSpace(v)
 	if v == "" {
@@ -471,23 +492,8 @@ func (a *App) importText(v string, keep bool) {
 	}
 	if m := codeInLink.FindStringSubmatch(v); m != nil {
 		v = m[1]
-	} else if strings.HasPrefix(strings.ToLower(v), "http") || strings.HasPrefix(strings.ToLower(v), "paste.rs/") {
-		if a.NoPaste {
-			a.Say(a.T("Links do paste.rs não abrem no navegador: peça o link ou o código do build."), true)
-			return
-		}
-		a.Say(a.T("Lendo o paste…"), false)
-		go func() {
-			code, err := a.V.ReadPaste(context.Background(), v)
-			if err != nil {
-				a.Say(a.T("Não deu para ler o paste: ")+err.Error(), true)
-			} else if !a.openCode(code, keep) {
-				a.Say(a.T("Cole um link ou código de build."), true)
-			}
-			if a.Invalidate != nil {
-				a.Invalidate()
-			}
-		}()
+	} else if l := strings.ToLower(v); strings.HasPrefix(l, "http") || strings.HasPrefix(l, "dpaste.com/") {
+		a.openPaste(v, keep)
 		return
 	}
 	if !a.openCode(regexp.MustCompile(`[^A-Za-z0-9_-]`).ReplaceAllString(v, ""), keep) {
@@ -545,9 +551,6 @@ func (a *App) shareBody(gtx C) D {
 	v := a.View()
 	if s.asVal == "" {
 		s.asVal, s.toVal = "paste", "new"
-		if a.ShareURL != nil {
-			s.asVal = "link"
-		}
 	}
 	shown := v.Code
 	if s.pastedFor == v.Code && s.pasted != "" {
@@ -559,7 +562,7 @@ func (a *App) shareBody(gtx C) D {
 	if s.copy.Clicked(gtx) {
 		msg := a.T("Código copiado!")
 		if shown != v.Code {
-			msg = fmt.Sprintf(a.T("Link do paste copiado: %s"), shown)
+			msg = fmt.Sprintf(a.T("Link curto copiado: %s"), shown)
 		}
 		a.copyText(gtx, shown, msg)
 	}
@@ -568,21 +571,29 @@ func (a *App) shareBody(gtx C) D {
 		case "paste":
 			s.busy = true
 			code, text := v.Code, a.shareText()
-			a.Say(a.T("Criando o paste…"), false)
+			a.Say(a.T("Criando o link curto…"), false)
 			go func() {
-				link, err := a.V.CreatePaste(context.Background(), code, text)
-				s.busy = false
-				if err != nil {
-					a.Say(a.T("Não deu para criar o paste: ")+err.Error(), true)
-				} else {
-					a.mu.Lock()
+				id, err := a.V.CreatePaste(context.Background(), code, text)
+				a.later(func() {
+					s.busy = false
+					if err != nil {
+						// The long link still works: hand that one over.
+						msg := a.T("Não deu para criar o link curto: ") + err.Error()
+						if a.ShareURL != nil {
+							a.pendingCopy, a.pendingMsg = a.ShareURL(code), msg+" "+a.T("Copiei o link completo.")
+							return
+						}
+						a.Say(msg, true)
+						return
+					}
+					link := "https://dpaste.com/" + id
+					if a.PasteURL != nil {
+						link = a.PasteURL(id)
+					}
 					s.pasted, s.pastedFor = link, code
 					a.pendingCopy = link
-					a.mu.Unlock()
-				}
-				if a.Invalidate != nil {
-					a.Invalidate()
-				}
+					a.pendingMsg = fmt.Sprintf(a.T("Link curto copiado: %s"), link)
+				})
 			}()
 		case "link":
 			if a.ShareURL != nil {
@@ -594,29 +605,21 @@ func (a *App) shareBody(gtx C) D {
 			a.copyText(gtx, v.Code, a.T("Código copiado!"))
 		}
 	}
-	a.mu.Lock()
-	link := a.pendingCopy
-	a.pendingCopy = ""
-	a.mu.Unlock()
-	if link != "" {
-		a.copyText(gtx, link, fmt.Sprintf(a.T("Link do paste copiado: %s"), link))
+	// The short link, made in the background, is copied here.
+	if link, msg := a.pendingCopy, a.pendingMsg; link != "" {
+		a.pendingCopy, a.pendingMsg = "", ""
+		a.copyText(gtx, link, msg)
 	}
 	if s.imp.Clicked(gtx) {
 		a.importText(s.importBox.Text(), s.toVal == "this")
 		s.importBox.Ed.SetText("")
 	}
-	var asOpts []Option
+	asOpts := []Option{{"paste", a.T("Link curto (dpaste.com)")}}
 	if a.ShareURL != nil {
-		asOpts = append(asOpts, Option{"link", a.T("Link (abre no navegador)")})
-	}
-	if !a.NoPaste {
-		asOpts = append(asOpts, Option{"paste", a.T("Paste (paste.rs)")})
+		asOpts = append(asOpts, Option{"link", a.T("Link completo")})
 	}
 	asOpts = append(asOpts, Option{"code", a.T("Só o código")}, Option{"text", a.T("Texto (Discord / fórum)")})
-	shareNote := a.T("Paste cria um link curto no paste.rs com o resumo e o código do build (público para quem tiver o link).")
-	if a.NoPaste {
-		shareNote = a.T("O link abre este build no navegador de quem receber.")
-	}
+	shareNote := a.T("O link curto guarda o build no dpaste.com por 1 ano (público para quem tiver o link). O link completo leva o build inteiro dentro dele e não expira.")
 	toOpts := []Option{{"this", a.T("Importar para este build")}, {"new", a.T("Importar como build novo")}}
 	section := func(title string, w layout.Widget) layout.Widget {
 		return func(gtx C) D {
@@ -701,14 +704,14 @@ func (a *App) helpBody(gtx C) D {
 	}
 	return Col(3,
 		sec("Janelas"),
-		row("Alt+V", "Informações Básicas"), row("Alt+A", "Atributos"), row("Alt+Q", "Equipamentos"),
+		row("Alt+I", "Informações Básicas"), row("Alt+A", "Atributos"), row("Alt+Q", "Equipamentos"),
 		row("Alt+S", "Habilidades"), row("Alt+B", "Bônus do Equipamento"), row("Alt+D", "Alvo / Dano"),
 		row("Alt+U", "Buffs"), row("Alt+O", "Otimizador"), row("Alt+C", "Builds salvos"),
 		row("Alt+L", "Compartilhar Build"), row("Alt+E", "Banco de Itens"), row("Alt+H", "Esta lista de comandos"), row("Alt+K", "Comparar itens"), row("Alt+T", "Comparar talentos"), row("Alt+G", "Comparar conjuntos"), row("Alt+W", "Janelas flutuantes (liga/desliga)"),
 		T(th, a.T("A mesma tecla de novo fecha a janela (ou a traz para a frente).")).Sz(SmallText).C(ColMuted).Wrapping().W(),
 		sec("Build"),
 		row("Ctrl+Z", "Desfaz a última mudança do build"), row("Ctrl+Y", "Refaz a mudança desfeita"),
-		row("Ctrl+S", "Salvar o build"), row("Alt+J", "Trocar a classe (lista de classes)"),
+		row("Ctrl+S", "Salvar o build"), row("Alt+V", "Histórico de mudanças do build"), row("Alt+J", "Trocar a classe (lista de classes)"),
 		row("Shift+clique", "Nos botões + e − dos atributos: ±10 pontos"),
 		sec("Habilidades"),
 		row("Clique", "Sobe um nível"), row("Shift+clique", "Sobe até o máximo que os pontos permitem"),

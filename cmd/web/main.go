@@ -15,11 +15,13 @@ import (
 	"log/slog"
 	"os"
 	"regexp"
+	"strings"
 	"sync"
 	"syscall/js"
 	"time"
 
 	"gioui.org/app"
+	"gioui.org/io/key"
 	"gioui.org/op"
 	"gioui.org/unit"
 
@@ -69,8 +71,10 @@ func main() {
 		a.ShareURL = shareURL
 		a.OpenURL = openURL
 		a.Version = version
-		a.NoPaste = true
+		a.PasteURL = pasteURL
 		saveOnHide(a)
+		askBeforeClose(a)
+		pageShortcuts(a)
 		openLinkedBuild(a)
 		ready <- a
 		w.Invalidate()
@@ -222,9 +226,54 @@ func saveOnHide(a *ui.App) {
 	}))
 }
 
+// askBeforeClose has the browser ask before the tab closes or reloads
+// while the build has changes left out of the saved builds (the browser
+// writes the question itself). a.Unsaved is an atomic the frames keep up.
+func askBeforeClose(a *ui.App) {
+	js.Global().Call("addEventListener", "beforeunload", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if a.Unsaved() {
+			args[0].Call("preventDefault")
+			args[0].Set("returnValue", "")
+		}
+		return nil
+	}))
+}
+
+// pageShortcuts keeps the app's shortcuts (Ctrl+S, Ctrl+Z, Alt+letter...)
+// from the browser, which would save the page or open its menus. Gio hears
+// keys only through its hidden text area, which has the focus only while a
+// text field of the window does: then Gio runs the shortcut itself; any
+// other time the page hands it to the app. The letter comes from the key's
+// position (code "KeyS"), so it is the same on any keyboard layout and
+// with Alt on a Mac.
+func pageShortcuts(a *ui.App) {
+	js.Global().Call("addEventListener", "keydown", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		e := args[0]
+		code := e.Get("code").String()
+		if !strings.HasPrefix(code, "Key") || len(code) != 4 {
+			return nil
+		}
+		var mods key.Modifiers
+		for name, m := range map[string]key.Modifiers{"ctrlKey": key.ModCtrl, "metaKey": key.ModCommand, "altKey": key.ModAlt, "shiftKey": key.ModShift} {
+			if e.Get(name).Bool() {
+				mods |= m
+			}
+		}
+		gio := e.Get("target").Get("tagName").String() == "TEXTAREA" // Gio's own
+		if a.Shortcut(code[3:], mods, !gio) {
+			e.Call("preventDefault")
+		}
+		return nil
+	}), true) // capture: before the text area's own listener
+}
+
 // shareURL is this page's address with the build after "#b=": the part
 // after # never reaches a server and has no practical length limit.
 func shareURL(code string) string { return pageBase() + "#b=" + code }
+
+// pasteURL is the short link: this page's address with a dpaste.com
+// paste's ID after "#p=". The page reads the build from the paste.
+func pasteURL(id string) string { return pageBase() + "#p=" + id }
 
 // openURL opens a link in a new tab; false when the browser blocked it
 // (window.open gives null). The new tab gets no handle on this page.
@@ -243,15 +292,25 @@ func pageBase() string {
 	return loc.Get("origin").String() + loc.Get("pathname").String()
 }
 
-var linkCode = regexp.MustCompile(`[?&#]b=([A-Za-z0-9_-]+)`)
+var (
+	linkCode  = regexp.MustCompile(`[?&#]b=([A-Za-z0-9_-]+)`)
+	linkPaste = regexp.MustCompile(`#p=([A-Za-z0-9]{1,32})$`)
+)
 
-// openLinkedBuild opens the build in the page's link (#b=..., or ?b= from
-// older links), now and whenever the link changes while the page is open.
+// openLinkedBuild opens the build in the page's link (#b=..., ?b= from
+// older links, or a short link's paste, #p=ID), now and whenever the link
+// changes while the page is open.
 // The code then leaves the address bar, so a reload keeps the player's
 // edits instead of reopening the linked build.
 func openLinkedBuild(a *ui.App) {
 	open := func() {
-		m := linkCode.FindStringSubmatch(js.Global().Get("location").Get("href").String())
+		href := js.Global().Get("location").Get("href").String()
+		if m := linkPaste.FindStringSubmatch(href); m != nil {
+			a.OpenSharedPaste(m[1])
+			js.Global().Get("history").Call("replaceState", nil, "", pageBase())
+			return
+		}
+		m := linkCode.FindStringSubmatch(href)
 		if m == nil {
 			return
 		}

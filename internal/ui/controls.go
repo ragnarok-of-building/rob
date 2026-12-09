@@ -32,7 +32,11 @@ type Button struct {
 	// theme's, with Ink for the text; zero = the theme's.
 	Tint, Ink color.NRGBA
 	Down      bool // drawn pressed: the option in use
+	Big       bool // taller, with bigger bold text: the footer's commands
 }
+
+// BigBtnH is a Big button's height.
+const BigBtnH = unit.Dp(30)
 
 // The arrows of what folds away.
 const (
@@ -61,10 +65,14 @@ func (b Button) Layout(gtx C, th *Theme, cl *widget.Clickable) D {
 }
 
 func (b Button) draw(gtx C, th *Theme, hover, pressed, disabled bool) D {
-	h := gtx.Dp(BtnH)
+	h, pad := gtx.Dp(BtnH), gtx.Dp(16)
 	t := T(th, b.Label)
-	if b.Bold {
+	if b.Bold || b.Big {
 		t = t.Bold()
+	}
+	if b.Big {
+		h, pad = gtx.Dp(BigBtnH), gtx.Dp(28)
+		t = t.Sz(13).C(ColTitleText)
 	}
 	if disabled {
 		t = t.C(rgb(0x999999))
@@ -86,7 +94,7 @@ func (b Button) draw(gtx C, th *Theme, hover, pressed, disabled bool) D {
 		}
 	}
 	content := td.Size.X + gap + arrow
-	w := max(content+gtx.Dp(16), gtx.Dp(b.MinWidth))
+	w := max(content+pad, gtx.Dp(b.MinWidth))
 	if b.Wide {
 		w = max(w, gtx.Constraints.Max.X)
 	}

@@ -33,6 +33,7 @@ type statsState struct {
 	mins                     [6]NumInput
 	min                      [6]int
 	apply                    [8]widget.Clickable
+	applyBest                widget.Clickable // the summary's
 
 	res  *view.StatView
 	key  string // build of res, to say when it is stale
@@ -156,11 +157,19 @@ func (a *App) statsBody(gtx C) D {
 	default:
 		n := len(res.Cols)
 		stale := key != view.EncodeBuild(b)
+		best := -1 // the last column is the best found, marked when it gains
+		if n > 1 && res.Cols[n-1].Gain.Better {
+			best = n - 1
+		}
 		for i := range min(n, len(s.apply)) {
 			if i > 0 && s.apply[i].Clicked(gtx) && !stale && !busy {
 				a.SetBuild(a.V.ApplyStats(a.Build(), res.Cols[i].Stats))
 				a.Say(a.T("Atributos aplicados."), false)
 			}
+		}
+		if s.applyBest.Clicked(gtx) && best > 0 && !stale && !busy {
+			a.SetBuild(a.V.ApplyStats(a.Build(), res.Cols[best].Stats))
+			a.Say(a.T("Atributos aplicados."), false)
 		}
 		head := fmt.Sprintf("%s · %s: %d · %s", a.T(goalLabel(res.Goal)), a.T("pontos"), res.Budget, fmt.Sprintf(a.T("%d distribuições testadas"), res.Tested))
 		if res.Target != "" {
@@ -180,12 +189,17 @@ func (a *App) statsBody(gtx C) D {
 			kids = append(kids, note(a.T("Nenhuma distribuição mantém o que foi pedido.")))
 			break
 		}
+		if best > 0 {
+			c := res.Cols[best]
+			kids = append(kids, a.bestSummary(res.Tested, c.Gain.Diff, res.Rows, best,
+				a.changeWidgets(statNames, res.Cols[0].Stats, c.Stats), &s.applyBest, stale || busy))
+		}
 		kids = append(kids,
 			func(gtx C) D {
-				return compareGrid(gtx, n, layout.Start, nil, func(gtx C, i int) D { return a.statCol(gtx, res.Cols, i, stale || busy) })
+				return compareGrid(gtx, n, layout.Start, nil, func(gtx C, i int) D { return a.statCol(gtx, res.Cols, i, best, stale || busy) })
 			},
 			func(gtx C) D {
-				return a.compareTable(gtx, &view.CompareView{Cols: make([]view.CompareCol, n), Rows: res.Rows})
+				return a.compareTableBest(gtx, &view.CompareView{Cols: make([]view.CompareCol, n), Rows: res.Rows}, best)
 			},
 		)
 		if res.Cols[n-1].Left > 1 {
@@ -262,11 +276,12 @@ func (a *App) statsLocks(b calc.Build) layout.Widget {
 	}
 }
 
-// statCol is one distribution: each stat from the build's to the column's.
-func (a *App) statCol(gtx C, cols []view.StatCol, i int, off bool) D {
+// statCol is one distribution: each stat from the build's to the column's
+// (best: the column marked as the best found, -1 none).
+func (a *App) statCol(gtx C, cols []view.StatCol, i, best int, off bool) D {
 	th, c := a.Th, cols[i]
 	cur := cols[0].Stats
-	rows := []layout.Widget{B(th, c.Title).W()}
+	var rows []layout.Widget
 	for k, v := range c.Stats {
 		val, diff, col := fmt.Sprint(v), "", ColText
 		if d := v - cur[k]; d != 0 {
@@ -285,39 +300,44 @@ func (a *App) statCol(gtx C, cols []view.StatCol, i int, off bool) D {
 	rows = append(rows, T(th, fmt.Sprintf(a.T("Sobram %d pontos"), c.Left)).Sz(SmallText).C(leftCol).W())
 	if i > 0 {
 		rows = append(rows, func(gtx C) D {
-			return Button{Label: a.T("Aplicar"), Disabled: off}.Layout(gtx, th, &a.stats.apply[min(i, len(a.stats.apply)-1)])
+			b := Button{Label: a.T("Aplicar")}
+			if i == best {
+				b = fillButton(a.T("Aplicar"), ColFillUp)
+			}
+			b.Disabled = off
+			return b.Layout(gtx, th, &a.stats.apply[min(i, len(a.stats.apply)-1)])
 		})
 	}
-	bg := ColPanel
-	if i == 0 {
-		bg = rgb(0xf6f8fc)
-	}
-	return Box{Bg: bg, Line: ColListBorder, Pad: Inset(4, 5, 4, 5)}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return Col(3, rows...)(gtx)
-	})
+	return a.bestCard(gtx, c.Title, i == best, i == 0, rows)
 }
 
-// statsPrompt is the status window's way in: the points left, if any, and
-// the button.
-func (a *App) statsPrompt(points int) layout.Widget {
-	th, s := a.Th, &a.stats
+// pointsStrip is the status window's way into a search: the points left
+// (left is the text with %d), amber with its button filled while some are
+// left, and the typing hint.
+func (a *App) pointsStrip(points int, left, label string, cl *widget.Clickable, open func()) layout.Widget {
+	th := a.Th
 	return func(gtx C) D {
-		if s.open.Clicked(gtx) {
-			a.showStats()
+		if cl.Clicked(gtx) {
+			open()
 		}
 		bg, line, text, col := rgb(0xf6f8fc), ColListBorder, a.T("Todos os pontos usados"), ColLabel
+		btn := Button{Label: a.T(label)}
 		switch {
 		case points > 0:
-			bg, line, text, col = ColCompareBg, ColCompare, fmt.Sprintf(a.T("%d pontos sobrando"), points), ColCompare
+			bg, line, text, col = ColCompareBg, ColCompare, fmt.Sprintf(a.T(left), points), ColCompare
+			btn = fillButton(a.T(label), ColFillWarn)
 		case points < 0:
 			text, col = fmt.Sprintf(a.T("%d pontos a mais do que o nível dá"), -points), ColDown
 		}
-		return Box{Bg: bg, Line: line, Pad: Inset(4, 6, 4, 6)}.Layout(gtx, func(gtx C) D {
-			return Col(4,
-				B(th, text).C(col).W(),
-				func(gtx C) D { return Button{Label: a.T("Otimizar atributos")}.Layout(gtx, th, &s.open) },
-			)(gtx)
+		return Box{Bg: bg, Line: line, Radius: 3, Pad: Inset(4, 8, 4, 6)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, Col(1,
+					B(th, text).C(col).W(),
+					T(th, a.T("Shift+clique: ±10 · ou digite")).Sz(SmallText).C(ColMuted).W(),
+				)),
+				layout.Rigid(func(gtx C) D { return btn.Layout(gtx, th, cl) }),
+			)
 		})
 	}
 }

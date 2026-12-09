@@ -52,6 +52,7 @@ func (a *App) OpenBuild(b calc.Build) {
 	a.mu.Lock()
 	a.hist.step = false
 	a.mu.Unlock()
+	a.markBase()
 }
 
 // Undo goes back one change of the build; Redo takes it again.
@@ -97,8 +98,8 @@ func (a *App) stepHistory(from, to *[]calc.Build, done, none string) {
 }
 
 // undoButtons are the undo and redo arrows, dimmed when there is nothing to
-// take back.
-func (a *App) undoButtons(gtx C, cl *[2]widget.Clickable) D {
+// take back (big: the footer's size).
+func (a *App) undoButtons(gtx C, cl *[2]widget.Clickable, big bool) D {
 	if cl[0].Clicked(gtx) {
 		a.Undo()
 	}
@@ -112,12 +113,16 @@ func (a *App) undoButtons(gtx C, cl *[2]widget.Clickable) D {
 	btn := func(i int) layout.Widget {
 		return func(gtx C) D {
 			b := Button{MinWidth: 30, Disabled: !on[i]}
+			size := unit.Dp(14)
+			if big {
+				b.Big, b.MinWidth, size = true, 40, 18
+			}
 			d := b.Layout(gtx, a.Th, &cl[i])
 			c := ColTitleText
 			if !on[i] {
 				c = rgb(0x999999)
 			}
-			curvedArrow(gtx, d.Size, 14, i == 1, c)
+			curvedArrow(gtx, d.Size, size, i == 1, c)
 			if on[i] && cl[i].Hovered() {
 				a.Desk.ShowTip(func(gtx C) D { return TipBox(gtx, T(a.Th, tips[i]).W()) })
 			}
