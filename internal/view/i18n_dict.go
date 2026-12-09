@@ -405,6 +405,8 @@ var dict = map[string][2]string{
 	"pontos de traço insuficientes":                     {"not enough trait points", "puntos de rasgo insuficientes"},
 
 	// ---- buffs window ----
+	"Buffs e consumíveis que não estão ligados": {"Buffs and consumables not on", "Buffs y consumibles no activos"},
+	"Buff ligado.": {"Buff turned on.", "Buff activado."},
 	"Suporte": {"Support", "Soporte"}, "Próprios": {"Self", "Propios"}, "Consumíveis": {"Consumables", "Consumibles"}, "Outros": {"Others", "Otros"}, "EXP e drop": {"EXP and drop", "EXP y drop"}, "VIP (30 dias)": {"VIP (30 days)", "VIP (30 días)"}, "VIP (1 a 10 dias)": {"VIP (1 to 10 days)", "VIP (1 a 10 días)"},
 	"Bênção": {"Blessing", "Bendición"}, "Clementia (bônus extra da Bênção)": {"Clementia (extra Blessing bonus)", "Clementia (bono extra de Bendición)"},
 	"Aumentar Agilidade": {"Increase Agility", "Aumentar Agilidad"}, "Glória (SOR +30)": {"Gloria (LUK +30)", "Gloria (SUE +30)"},
@@ -476,7 +478,7 @@ var dict = map[string][2]string{
 	"Defesa mágica": {"Magic defense", "Defensa mágica"},
 	"Objetivo":      {"Goal", "Objetivo"},
 	"Encantamentos (os que o cliente lista para cada item)":                                                                 {"Enchants (those the client lists for each item)", "Encantamientos (los que el cliente lista para cada objeto)"},
-	"Testa uma troca por vez (item, carta ou encantamento) contra o alvo da janela de dano e mostra a melhor de cada slot.": {"Tries one swap at a time (item, card or enchant) against the damage window's target and shows the best for each slot.", "Prueba un cambio a la vez (objeto, carta o encantamiento) contra el objetivo de la ventana de daño y muestra el mejor de cada espacio."},
+	"Testa uma troca por vez (item, carta, encantamento ou buff) contra o alvo da janela de dano e mostra a melhor de cada slot.": {"Tries one swap at a time (item, card, enchant or buff) against the damage window's target and shows the best for each slot.", "Prueba un cambio a la vez (objeto, carta, encantamiento o buff) contra el objetivo de la ventana de daño y muestra el mejor de cada espacio."},
 	"Nada para testar: marque itens, ou equipe itens com slot de carta.":                                                    {"Nothing to try: check items, or equip items with card slots.", "Nada que probar: marca objetos, o equipa objetos con ranuras de carta."},
 	"HP efetivo atual vs golpes físicos do alvo":                                                                            {"Current effective HP vs the target's physical hits", "HP efectivo actual vs golpes físicos del objetivo"},
 	"HP efetivo atual vs magias do alvo":                                                                                    {"Current effective HP vs the target's magic", "HP efectivo actual vs magias del objetivo"},
