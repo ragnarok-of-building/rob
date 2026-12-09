@@ -150,21 +150,38 @@ func (a *App) skillsFooter(gtx C) D {
 	if known && (total-spent < 0 || !s.rules.Fits(b.Skills)) {
 		leftColor = ColDown
 	}
+	// This class's points past its budget (107/98) in red too.
+	hereColor := ColText
+	if known && usedHere > s.tree.Groups[gi].Budget {
+		hereColor = ColDown
+	}
+	// How to click, drawn: left raises, right lowers, Shift goes all the way.
+	hint := func(w layout.Widget, t string) layout.Widget {
+		return Row(3, w, T(th, t).Sz(SmallText).C(ColMuted).W())
+	}
+	hints := Row(10,
+		hint(mouseIcon(mouseLeft), a.T("+1 nível")),
+		hint(mouseIcon(mouseRight), a.T("−1 nível")),
+		hint(keyCap(th, "Shift"), a.T("+ clique: até o máximo / zerar")),
+	)
 	msg := ""
 	if s.msg != "" && time.Since(s.msgAt) < 2500*time.Millisecond {
 		msg = s.msg
 		gtx.Execute(op.InvalidateCmd{At: s.msgAt.Add(2500 * time.Millisecond)})
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, Row(4,
-			T(th, a.T("Esta classe:")).W(),
-			B(th, fmt.Sprintf("%d/%s", usedHere, budget)).W(),
-			T(th, a.T("· Restantes:")).W(),
-			B(th, left).C(leftColor).W(),
-			T(th, msg).C(ColDown).W(),
-		)),
-		layout.Rigid(func(gtx C) D { return Button{Label: a.T("Resetar")}.Layout(gtx, th, &s.reset) }),
-	)
+	counts := func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, Row(4,
+				T(th, a.T("Esta classe:")).W(),
+				B(th, fmt.Sprintf("%d/%s", usedHere, budget)).C(hereColor).W(),
+				T(th, a.T("· Restantes:")).W(),
+				B(th, left).C(leftColor).W(),
+				T(th, msg).C(ColDown).W(),
+			)),
+			layout.Rigid(func(gtx C) D { return Button{Label: a.T("Resetar")}.Layout(gtx, th, &s.reset) }),
+		)
+	}
+	return Col(4, hints, counts)(gtx)
 }
 
 // skillCellW is one skill: icon, name and level; clicks raise or lower it
