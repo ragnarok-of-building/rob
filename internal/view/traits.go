@@ -30,6 +30,10 @@ const (
 type TraitOptions struct {
 	Goal     string // like OptOptions.Goal
 	AnyLevel bool   // also other levels of the enchants (and positions without one)
+	// Locked: the trait stays at Min; otherwise Min is the least the search
+	// gives it.
+	Locked [6]bool
+	Min    [6]int
 }
 
 // TraitEnchant is a trait enchant in a column.
@@ -58,8 +62,9 @@ type TraitView struct {
 	NotFourth bool
 	NoDamage  bool // the attack does nothing to the target (wrong weapon, immune element)
 	Target    string
-	Budget    int // points the level gives, which the columns spend
-	Used      int // points the build spends
+	Budget    int  // points the level gives, which the columns spend
+	Used      int  // points the build spends
+	TooHigh   bool // the minimums and locks spend more than the level gives
 	Partial   bool
 	Tested    int
 	Cols      []TraitCol // [0] = the build as it is; the last = the best found
@@ -148,6 +153,8 @@ type traitSearch struct {
 	goal string
 	pos  []traitPos
 	max  int
+	// floor and cap: each trait's range (limit).
+	floor, cap [6]int
 
 	mu   sync.Mutex
 	seen map[[6]int]traitScore
@@ -245,8 +252,29 @@ func (t *traitSearch) evalAll(list [][6]int) [][6]int {
 	return out
 }
 
+// limit sets each trait's range: from 0 (or its minimum) to the level's
+// cap, or the one value it is locked at.
+func (t *traitSearch) limit(o TraitOptions) {
+	for i := range 6 {
+		t.floor[i], t.cap[i] = min(max(0, o.Min[i]), t.max), t.max
+		if o.Locked[i] {
+			t.cap[i] = t.floor[i]
+		}
+	}
+}
+
+// valid: every trait within its range.
+func (t *traitSearch) valid(tr [6]int) bool {
+	for i, v := range tr {
+		if v < t.floor[i] || v > t.cap[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // pairs are the distributions that fill two traits, then a third with what
-// is left.
+// is left, on top of the minimums and locks.
 func (t *traitSearch) pairs(budget int) [][6]int {
 	var out [][6]int
 	for i := range 6 {
@@ -254,10 +282,11 @@ func (t *traitSearch) pairs(budget int) [][6]int {
 			if i == j {
 				continue
 			}
-			var tr [6]int
-			tr[i] = min(t.max, budget)
-			tr[j] = min(t.max, budget-tr[i])
-			left := budget - tr[i] - tr[j]
+			tr, left := t.floor, budget-sum6(t.floor)
+			for _, k := range [2]int{i, j} {
+				n := max(0, min(t.cap[k]-tr[k], left))
+				tr[k], left = tr[k]+n, left-n
+			}
 			if left <= 0 {
 				out = append(out, tr)
 				continue
@@ -265,13 +294,21 @@ func (t *traitSearch) pairs(budget int) [][6]int {
 			for k := range 6 {
 				if k != i && k != j {
 					x := tr
-					x[k] = min(t.max, left)
+					x[k] += max(0, min(t.cap[k]-x[k], left))
 					out = append(out, x)
 				}
 			}
 		}
 	}
 	return out
+}
+
+func sum6(xs [6]int) int {
+	n := 0
+	for _, x := range xs {
+		n += x
+	}
+	return n
 }
 
 // filled are the distributions that put the points left on a build's
@@ -282,7 +319,7 @@ func (t *traitSearch) filled(tr [6]int, left int) [][6]int {
 		x, l := tr, left
 		for k := range 6 {
 			j := (i + k) % 6
-			n := min(l, t.max-x[j])
+			n := max(0, min(l, t.cap[j]-x[j]))
 			x[j] += n
 			l -= n
 		}
@@ -301,7 +338,7 @@ func (t *traitSearch) climb(tr [6]int) [6]int {
 		for _, step := range []int{40, 20, 15, 10, 7, 5, 3, 1} {
 			for i := range 6 {
 				for j := range 6 {
-					if i == j || tr[i] < step || tr[j]+step > t.max {
+					if i == j || tr[i]-step < t.floor[i] || tr[j]+step > t.cap[j] {
 						continue
 					}
 					x := tr
@@ -372,14 +409,23 @@ func (v *Views) CompareTraits(ctx context.Context, b calc.Build, o TraitOptions,
 	defer cancel()
 	t := &traitSearch{s: s, ctx: ctx, b: b, goal: o.Goal, pos: s.traitPositions(b, o.AnyLevel), max: r.MaxTrait, seen: map[[6]int]traitScore{}}
 	base := s.optScore(b, o.Goal)
+	t.limit(o)
+	if sum6(t.floor) > out.Budget {
+		out.TooHigh = true
+		return out
+	}
 	if base <= 0 {
 		out.NoDamage = true
 		return out
 	}
 	list := t.pairs(out.Budget)
-	if left := out.Budget - out.Used; left == 0 {
+	// The build's own traits, with the points left on them, unless they
+	// break a lock or a minimum.
+	switch left := out.Budget - out.Used; {
+	case !t.valid(b.Traits):
+	case left == 0:
 		list = append(list, b.Traits)
-	} else if left > 0 {
+	case left > 0:
 		list = append(list, t.filled(b.Traits, left)...)
 	}
 	ranked := t.evalAll(list)
@@ -440,23 +486,24 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 	c := s.opt.Catalog
 	type stat struct {
 		label string
+		kind  string // "phys", "magic": only for that damage (damageKind)
 		get   func(calc.Result) float64
 	}
 	stats := []stat{
-		{"ATQ", func(r calc.Result) float64 { return float64(r.StatusATK + r.EquipATK) }},
-		{"ATQM", func(r calc.Result) float64 { return float64(r.MATKMax + r.EquipMATK) }},
-		{"P.ATQ", func(r calc.Result) float64 { return float64(r.PATK) }},
-		{"S.ATQM", func(r calc.Result) float64 { return float64(r.SMATK) }},
-		{"C.RATE", func(r calc.Result) float64 { return float64(r.CRATE) }},
-		{"Dano crítico %", func(r calc.Result) float64 { return float64(r.Bonuses["bCritAtkRate"]) }},
-		{"À distância %", func(r calc.Result) float64 { return float64(r.Bonuses["bLongAtkRate"]) }},
-		{"Corpo a corpo %", func(r calc.Result) float64 { return float64(r.Bonuses["bShortAtkRate"]) }},
-		{"Precisão", func(r calc.Result) float64 { return float64(r.HIT) }},
-		{"RES", func(r calc.Result) float64 { return float64(r.RES) }},
-		{"MRES", func(r calc.Result) float64 { return float64(r.MRES) }},
-		{"H.PLUS", func(r calc.Result) float64 { return float64(r.HPLUS) }},
-		{"HP", func(r calc.Result) float64 { return float64(r.HP) }},
-		{"SP", func(r calc.Result) float64 { return float64(r.SP) }},
+		{"ATQ", "phys", func(r calc.Result) float64 { return float64(r.StatusATK + r.EquipATK) }},
+		{"ATQM", "magic", func(r calc.Result) float64 { return float64(r.MATKMax + r.EquipMATK) }},
+		{"P.ATQ", "phys", func(r calc.Result) float64 { return float64(r.PATK) }},
+		{"S.ATQM", "magic", func(r calc.Result) float64 { return float64(r.SMATK) }},
+		{"C.RATE", "phys", func(r calc.Result) float64 { return float64(r.CRATE) }},
+		{"Dano crítico %", "phys", func(r calc.Result) float64 { return float64(r.Bonuses["bCritAtkRate"]) }},
+		{"À distância %", "phys", func(r calc.Result) float64 { return float64(r.Bonuses["bLongAtkRate"]) }},
+		{"Corpo a corpo %", "phys", func(r calc.Result) float64 { return float64(r.Bonuses["bShortAtkRate"]) }},
+		{"Precisão", "phys", func(r calc.Result) float64 { return float64(r.HIT) }},
+		{"RES", "", func(r calc.Result) float64 { return float64(r.RES) }},
+		{"MRES", "", func(r calc.Result) float64 { return float64(r.MRES) }},
+		{"H.PLUS", "", func(r calc.Result) float64 { return float64(r.HPLUS) }},
+		{"HP", "", func(r calc.Result) float64 { return float64(r.HP) }},
+		{"SP", "", func(r calc.Result) float64 { return float64(r.SP) }},
 	}
 	var rs []calc.Result
 	for _, cl := range cols {
@@ -466,6 +513,10 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 		return nil
 	}
 	label := "Dano esperado"
+	if s.cycleGoal(cols[0].Build, goal) {
+		label = "Dano por segundo do ciclo"
+	}
+	kind := s.damageKind(cols[0].Build)
 	switch goal {
 	case GoalPhysDef:
 		label = "HP efetivo (físico)"
@@ -524,6 +575,9 @@ func (s *Server) traitRows(cols []TraitCol, goal, l string) []CompareRow {
 		}
 	}
 	for _, st := range stats {
+		if !kind.shows(st.kind) {
+			continue // ATQ for a magic skill, S.ATQM for a physical one
+		}
 		differs := false
 		for _, r := range rs[1:] {
 			differs = differs || st.get(r) != st.get(rs[0])
@@ -567,6 +621,7 @@ func (s *Server) traitAlternatives(ctx context.Context, b calc.Build, slot strin
 			continue
 		}
 		t := &traitSearch{s: s, ctx: ctx, b: nb, goal: goal, max: r.MaxTrait, seen: map[[6]int]traitScore{}}
+		t.limit(TraitOptions{})
 		ranked := t.evalAll(t.pairs(budget))
 		if len(ranked) == 0 || ranked[0] == b.Traits {
 			continue

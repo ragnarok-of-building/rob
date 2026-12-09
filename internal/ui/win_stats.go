@@ -28,12 +28,9 @@ type statsState struct {
 	keep    [3]Checkbox
 	// The kept ones are on unless turned off.
 	noCast, noASPD, noImmune bool
-	lock                     [6]widget.Clickable
-	locked                   [6]bool
-	mins                     [6]NumInput
-	min                      [6]int
 	apply                    [8]widget.Clickable
 	applyBest                widget.Clickable // the summary's
+	pointLocks
 
 	res  *view.StatView
 	key  string // build of res, to say when it is stale
@@ -231,34 +228,52 @@ func (a *App) statsKeep() layout.Widget {
 
 // statsLocks are the locks and minimums of each stat.
 func (a *App) statsLocks(b calc.Build) layout.Widget {
-	th, s := a.Th, &a.stats
+	return a.locksPanel(&a.stats.pointLocks, statNames, b.Stats, 1,
+		"Travado: o atributo fica no número ao lado. Destravado, o número é o mínimo: a busca não desce dele (ex.: a DES que a classe precisa).",
+		a.runStats)
+}
+
+// pointLocks are the locks and minimums of six points (stats, traits).
+type pointLocks struct {
+	lock   [6]widget.Clickable
+	locked [6]bool
+	mins   [6]NumInput
+	min    [6]int
+}
+
+// locksPanel lays out a lock and a number for each of six points: locked,
+// the point stays at the number; unlocked, the number is its minimum.
+// cur are the build's values (a lock with nothing typed takes them), least
+// the lowest a point can be, help the line on top; changed reruns the
+// search.
+func (a *App) locksPanel(l *pointLocks, names [6]string, cur [6]int, least int, help string, changed func()) layout.Widget {
+	th := a.Th
 	return func(gtx C) D {
 		var cells []layout.Widget
 		for i := range 6 {
-			i := i
-			if s.lock[i].Clicked(gtx) {
-				s.locked[i] = !s.locked[i]
+			if l.lock[i].Clicked(gtx) {
+				l.locked[i] = !l.locked[i]
 				// Locked with nothing typed: at the build's value.
-				if s.locked[i] && s.min[i] <= 1 {
-					s.min[i] = b.Stats[i]
+				if l.locked[i] && l.min[i] <= least {
+					l.min[i] = cur[i]
 				}
-				a.runStats()
+				changed()
 			}
 			cells = append(cells, func(gtx C) D {
 				// The box is the minimum, or the value the lock holds.
 				label, field := a.T("travar"), a.T("mín.")
-				if s.locked[i] {
+				if l.locked[i] {
 					label, field = a.T("travado"), "="
 				}
 				return Row(4,
-					B(th, a.T(statNames[i])).W(),
-					func(gtx C) D { return Button{Label: label, Down: s.locked[i]}.Layout(gtx, th, &s.lock[i]) },
+					B(th, a.T(names[i])).W(),
+					func(gtx C) D { return Button{Label: label, Down: l.locked[i]}.Layout(gtx, th, &l.lock[i]) },
 					T(th, field).Sz(SmallText).C(ColMuted).W(),
 					func(gtx C) D {
-						d, v, ok := s.mins[i].Layout(gtx, th, max(1, s.min[i]), 34)
-						if ok && v != s.min[i] {
-							s.min[i] = max(1, v)
-							a.runStats()
+						d, v, ok := l.mins[i].Layout(gtx, th, max(least, l.min[i]), 34)
+						if ok && v != l.min[i] {
+							l.min[i] = max(least, v)
+							changed()
 						}
 						return d
 					},
@@ -268,7 +283,7 @@ func (a *App) statsLocks(b calc.Build) layout.Widget {
 		return Box{Bg: ColPanel, Line: ColListBorder, Pad: Inset(4, 6, 4, 6)}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return Col(4,
-				T(th, a.T("Travado: o atributo fica no número ao lado. Destravado, o número é o mínimo: a busca não desce dele (ex.: a DES que a classe precisa).")).Sz(SmallText).C(ColMuted).Wrapping().W(),
+				T(th, a.T(help)).Sz(SmallText).C(ColMuted).Wrapping().W(),
 				Row(14, cells[:3]...),
 				Row(14, cells[3:]...),
 			)(gtx)

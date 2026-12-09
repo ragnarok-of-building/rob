@@ -725,25 +725,29 @@ func (s *Server) statRows(cols []StatCol, goal, l string) []CompareRow {
 	}
 	stats := []struct {
 		label string
+		kind  string // "phys", "magic": only for that damage (damageKind)
 		lower bool
 		get   func(r calc.Result) float64
 		show  func(float64) string
 	}{
-		{"ATQ", false, func(r calc.Result) float64 { return float64(r.StatusATK + r.EquipATK) }, num},
-		{"ATQM", false, func(r calc.Result) float64 { return float64(r.MATKMax + r.EquipMATK) }, num},
-		{"Precisão", false, func(r calc.Result) float64 { return float64(r.HIT) }, num},
-		{"Crítico", false, func(r calc.Result) float64 { return r.CRIT }, dec},
-		{"ASPD", false, func(r calc.Result) float64 { return float64(r.ASPD) }, num},
+		{"ATQ", "phys", false, func(r calc.Result) float64 { return float64(r.StatusATK + r.EquipATK) }, num},
+		{"ATQM", "magic", false, func(r calc.Result) float64 { return float64(r.MATKMax + r.EquipMATK) }, num},
+		{"Precisão", "phys", false, func(r calc.Result) float64 { return float64(r.HIT) }, num},
+		{"Crítico", "phys", false, func(r calc.Result) float64 { return r.CRIT }, dec},
+		{"ASPD", "", false, func(r calc.Result) float64 { return float64(r.ASPD) }, num},
 		// As the status window: the variable cast taken off ("−84,2%").
-		{"Conj. var.", false, func(r calc.Result) float64 { return 100 - r.Cast().VarLeft }, func(x float64) string { return "−" + fmtFloat(x, 1, l) + "%" }},
-		{"Esquiva", false, func(r calc.Result) float64 { return float64(r.FLEE) }, num},
-		{"DEF", false, func(r calc.Result) float64 { return float64(r.SoftDEF) }, num},
-		{"DEFM", false, func(r calc.Result) float64 { return float64(r.SoftMDEF) }, num},
-		{"HP", false, func(r calc.Result) float64 { return float64(r.HP) }, num},
-		{"SP", false, func(r calc.Result) float64 { return float64(r.SP) }, num},
+		{"Conj. var.", "", false, func(r calc.Result) float64 { return 100 - r.Cast().VarLeft }, func(x float64) string { return "−" + fmtFloat(x, 1, l) + "%" }},
+		{"Esquiva", "", false, func(r calc.Result) float64 { return float64(r.FLEE) }, num},
+		{"DEF", "", false, func(r calc.Result) float64 { return float64(r.SoftDEF) }, num},
+		{"DEFM", "", false, func(r calc.Result) float64 { return float64(r.SoftMDEF) }, num},
+		{"HP", "", false, func(r calc.Result) float64 { return float64(r.HP) }, num},
+		{"SP", "", false, func(r calc.Result) float64 { return float64(r.SP) }, num},
 	}
+	kind := s.damageKind(cols[0].Build)
 	for _, st := range stats {
-		addRow(row(st.label, false, false, st.lower, func(d colData) float64 { return st.get(d.r) }, st.show))
+		if kind.shows(st.kind) {
+			addRow(row(st.label, false, false, st.lower, func(d colData) float64 { return st.get(d.r) }, st.show))
+		}
 	}
 	tols := data[0].r.Tolerances()
 	for k := range tols {

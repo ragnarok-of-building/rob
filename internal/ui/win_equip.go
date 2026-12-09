@@ -57,6 +57,7 @@ type slotState struct {
 	refine, grade Select
 	cardBtns      [4]widget.Clickable
 	cardDel       [4]widget.Clickable
+	cardTip       [4]Hoverable // the card's tooltip over its icon and name
 	optVals       []NumInput
 	optDel        []widget.Clickable
 	newOpt        Select
@@ -577,10 +578,24 @@ func (a *App) cardRow(gtx C, sv view.SlotView, i int, c *view.ItemView) D {
 			btn = a.T("Encantar…")
 		}
 	}
+	// The card's tooltip, as in the search list, over its icon and name.
+	card := func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		d, over := s.cardTip[i].Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(icon),
+				layout.Rigid(Gap(5, 0)),
+				layout.Flexed(1, name),
+			)
+		})
+		if over && c != nil {
+			id := c.ID
+			a.Desk.ShowTip(func(gtx C) D { return a.itemTip(gtx, id, nil) })
+		}
+		return d
+	}
 	d := layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(icon),
-		layout.Rigid(Gap(5, 0)),
-		layout.Flexed(1, name),
+		layout.Flexed(1, card),
 		layout.Rigid(func(gtx C) D {
 			bt := Button{Label: btn}
 			if s.card == i {

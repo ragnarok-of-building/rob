@@ -175,6 +175,23 @@ func TestEquipFlow(t *testing.T) {
 	if got := a.Build().Equip[calc.Weapon].Cards[0]; got != cards[0].ID {
 		t.Errorf("card %d, want %d", got, cards[0].ID)
 	}
+
+	// The equipped card shows its tooltip with the mouse over its name.
+	a.openSlot(calc.Weapon)
+	h.waitSearch()
+	h.frame()
+	over := false
+	for y := 0; y < h.size.Y && !over; y += 10 {
+		for x := 0; x < h.size.X && !over; x += 40 {
+			h.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(float32(x), float32(y))})
+			h.frame()
+			over = a.slot.cardTip[0].cl.Hovered() && a.Desk.tip != nil
+		}
+	}
+	if !over {
+		t.Error("no tooltip over the equipped card")
+	}
+	h.shot("zz_card")
 	// The tooltip with its comparison draws.
 	a.Desk.ShowTip(func(gtx C) D {
 		return a.itemTip(gtx, weapon.ID, &view.SwapView{Current: "x", Lines: []view.StatLine{{Label: "ATQ", Old: "1", New: "2", Diff: "+1", Better: true}}})
