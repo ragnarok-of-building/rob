@@ -110,6 +110,7 @@ var dict = map[string][2]string{
 	"Escolha um alvo na janela de dano (Alt+D) primeiro.": {"Choose a target in the damage window (Alt+D) first.", "Elige un objetivo en la ventana de daño (Alt+D) primero."},
 	"Nenhum item equipado tem slot de carta.":             {"No equipped item has a card slot.", "Ningún objeto equipado tiene slot de carta."},
 	"Dano esperado atual":                                 {"Current expected damage", "Daño esperado actual"},
+	"Dano esperado por volta do ciclo":                    {"Expected damage per cycle lap", "Daño esperado por vuelta del ciclo"},
 	"Tempo esgotado: alguns slots não foram testados.":    {"Time ran out: some slots were not tested.", "Se agotó el tiempo: algunos slots no se probaron."},
 	"atual":               {"current", "actual"},
 	"Carta":               {"Card", "Carta"},

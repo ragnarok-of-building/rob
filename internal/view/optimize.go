@@ -32,7 +32,7 @@ type OptOptions struct {
 	NoMVP                  bool // leave MVP cards out
 	AnyLevel               bool // items above the base level too
 	Preview                bool // what is still to come to LATAM too
-	Refine, Grade          int // of the items it suggests (those that take them)
+	Refine, Grade          int  // of the items it suggests (those that take them)
 	SameRefine, SameGrade  bool // suggest items at the refine and grade of the one worn in the slot
 	Opts                   bool // random options of the worn items; best rolls on the items it suggests
 	Costumes               bool // enchant stones of the worn costumes, and their sets
@@ -100,10 +100,13 @@ type optResult struct {
 	Base     string
 	Target   string
 	Attack   string
-	Groups   []optGroup
-	NoEnch   []string // enchanted items the client's enchant list doesn't cover
-	Tested   int
-	Partial  bool // stopped by the time limit
+	// Cycle: the damage measured is a lap of the build's cycle, not a use
+	// of the attack.
+	Cycle   bool
+	Groups  []optGroup
+	NoEnch  []string // enchanted items the client's enchant list doesn't cover
+	Tested  int
+	Partial bool // stopped by the time limit
 	// Traits: the best trait distribution found, with its enchants; nil when
 	// none beats the build's.
 	Traits *TraitCol
@@ -196,10 +199,8 @@ func (s *Server) optimizeWith(ctx context.Context, b calc.Build, o OptOptions, l
 	if m != nil {
 		res.Target = m.NameIn(l)
 	}
-	res.Attack = tr(l, "Ataque básico")
-	if sk := c.Skills[b.Atk.Skill]; sk != nil {
-		res.Attack = sk.Name.Get(l) + " " + tr(l, "Nv.") + " " + strconv.Itoa(b.Atk.Level)
-	}
+	res.Attack = s.attackLabel(b, o.Goal, l)
+	res.Cycle = s.cycleGoal(b, o.Goal)
 	base := s.optScore(b, o.Goal)
 	res.Base = goalText(o.Goal, base, l)
 
@@ -474,7 +475,8 @@ feed:
 		// the learned skill it boosts.
 		if len(g.Options) == 0 && p.enchant && o.Goal == GoalDamage && !calc.IsCostume(g.Slot) {
 			if heldID, held := s.optHeldSkill(b, p.current, l); heldID != 0 {
-				if heldID != b.Atk.Skill { // for the attack itself it is simply the best
+				// For the attack (or a skill of the cycle) it is simply the best.
+				if heldID != b.Atk.Skill && !(res.Cycle && slices.Contains(b.Cycle, heldID)) {
 					g.SkillHeld = held
 				}
 			} else {
@@ -531,6 +533,27 @@ feed:
 		return gainOf(res.Groups[a]) > gainOf(res.Groups[z])
 	})
 	return res
+}
+
+// cycleGoal: goal measures the damage of a lap of b's cycle (optScore).
+func (s *Server) cycleGoal(b calc.Build, goal string) bool {
+	if goal != GoalDamage && goal != "" {
+		return false
+	}
+	_, ok := s.cycleDamage(b)
+	return ok
+}
+
+// attackLabel is what goal is measured on: the attack ("Skill Nv. 5"), or
+// the cycle when the damage is a lap of it.
+func (s *Server) attackLabel(b calc.Build, goal, l string) string {
+	if s.cycleGoal(b, goal) {
+		return s.cycleName(b, l)
+	}
+	if sk := s.opt.Catalog.Skills[b.Atk.Skill]; sk != nil {
+		return sk.Name.Get(l) + " " + tr(l, "Nv.") + " " + strconv.Itoa(b.Atk.Level)
+	}
+	return tr(l, "Ataque básico")
 }
 
 // optSkillCode finds the skills an enchant boosts (bonus2 bSkillAtk,"CODE",n).
