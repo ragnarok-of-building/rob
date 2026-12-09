@@ -476,6 +476,50 @@ func TestOptimizerItems(t *testing.T) {
 	h.frame()
 }
 
+// TestOptimizerBuffs: with only Buffs ticked the results are buffs, in
+// their tab, and Aplicar turns one on.
+func TestOptimizerBuffs(t *testing.T) {
+	h := newHarness(t)
+	a := h.a
+	a.SetBuild(a.V.NewBuild(4252))
+	a.Edit(func(b *calc.Build) { b.Target = 1039 })
+	h.waitReady()
+	s := &a.opt
+	s.noItems, s.noCards, s.noEnch, s.noOpts, s.noCos, s.buffs = true, true, true, true, true, true
+	a.runOptimizer()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		a.mu.Lock()
+		busy := s.busy
+		a.mu.Unlock()
+		if !busy || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	res := s.res
+	if res == nil || len(res.Groups) == 0 {
+		t.Fatalf("no suggestions: %+v", res)
+	}
+	for _, g := range res.Groups {
+		if g.Kind != "buff" || optTabOf(g) != 6 {
+			t.Errorf("group %s (%s) in tab %d", g.Label, g.Kind, optTabOf(g))
+		}
+	}
+	o := res.Groups[0].Options[0]
+	a.applyOpt(o)
+	h.waitReady()
+	b := a.Build()
+	on := b.Buffs[o.Buff]
+	if o.BuffState {
+		on = b.Atk.States[o.Buff]
+	}
+	if on != o.BuffValue {
+		t.Errorf("applied %s: value %d, want %d", o.Name, on, o.BuffValue)
+	}
+	h.frame()
+}
+
 // TestNewBuildResets: Novo, then a class from the list, starts a blank build
 // (closing the list used to clear the mode first, keeping the old gear).
 func TestNewBuildResets(t *testing.T) {

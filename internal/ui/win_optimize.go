@@ -36,6 +36,8 @@ type optimizeState struct {
 	tiers             map[string]*widget.Clickable
 	tra               Checkbox
 	traits            bool // also search trait distributions
+	buf               Checkbox
+	buffs             bool // also the buffs not on
 	// Unchecked boxes (the zero value tests everything).
 	noItems, noCards, noEnch bool
 	noMVP                    bool
@@ -66,7 +68,7 @@ func (a *App) runOptimizer() {
 	}
 	s.busy = true
 	b, lang := a.b.Clone(), a.Lang
-	o := view.OptOptions{Goal: s.goalVal, Items: !s.noItems, Cards: !s.noCards, Enchants: !s.noEnch, NoMVP: s.noMVP, SameRefine: s.sameRefine(), SameGrade: s.sameGrade(), AnyLevel: s.anyLevel, Preview: s.preview, Opts: !s.noOpts, Costumes: !s.noCos, Refine: s.refine, Grade: s.grade, Traits: s.traits}
+	o := view.OptOptions{Goal: s.goalVal, Items: !s.noItems, Cards: !s.noCards, Enchants: !s.noEnch, NoMVP: s.noMVP, SameRefine: s.sameRefine(), SameGrade: s.sameGrade(), AnyLevel: s.anyLevel, Preview: s.preview, Opts: !s.noOpts, Costumes: !s.noCos, Refine: s.refine, Grade: s.grade, Traits: s.traits, Buffs: s.buffs}
 	a.mu.Unlock()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -83,6 +85,9 @@ func (a *App) runOptimizer() {
 
 // optKey names an option's widgets.
 func optKey(o view.OptOption) string {
+	if o.Kind == "buff" {
+		return fmt.Sprintf("buff/%s/%d", o.Buff, o.BuffValue)
+	}
 	return fmt.Sprintf("%s/%s/%d/%d/%d", o.Kind, o.Slot, o.Index, o.Item.ID, o.Opt[0])
 }
 
@@ -146,7 +151,7 @@ func (a *App) optimizeBody(gtx C) D {
 		s.goalVal = view.GoalDamage
 	}
 	kids := []layout.Widget{
-		T(th, a.T("Testa uma troca por vez (item, carta ou encantamento) contra o alvo da janela de dano e mostra a melhor de cada slot.")).Sz(SmallText).C(ColMuted).Wrapping().W(),
+		T(th, a.T("Testa uma troca por vez (item, carta, encantamento ou buff) contra o alvo da janela de dano e mostra a melhor de cada slot.")).Sz(SmallText).C(ColMuted).Wrapping().W(),
 		Row(6, T(th, a.T("Objetivo")).W(), func(gtx C) D {
 			d, v, ok := s.goal.Layout(gtx, th, a.Desk, goals, s.goalVal, 130)
 			if ok {
@@ -199,6 +204,7 @@ func (a *App) optimizeBody(gtx C) D {
 			}
 			return d
 		},
+		on(&s.buf, &s.buffs, a.T("Buffs e consumíveis que não estão ligados")),
 		func(gtx C) D {
 			label := a.T("Calcular")
 			if busy {
@@ -232,6 +238,8 @@ func (a *App) optBuild(o view.OptOption) (calc.Build, string) {
 		return a.V.SetOpt(b, o.Slot, o.Index, o.Opt), a.T("Bônus aplicado.")
 	case "set":
 		return a.V.ApplyParts(b, o.Parts), a.T("Conjunto aplicado.")
+	case "buff":
+		return a.V.WithBuff(b, o.Buff, o.BuffState, o.BuffValue), a.T("Buff ligado.")
 	}
 	idx, id := o.Index, o.Item.ID
 	return edit.EditLinked(b, o.Slot, func(e *calc.Equip) { e.Cards[idx] = id }), a.T("Carta aplicada.")
@@ -326,14 +334,24 @@ func (a *App) optResult(r view.OptResult) layout.Widget {
 			count[optTabOf(g)]++
 		}
 	}
-	labels := make([]string, len(optTabs))
+	// The tabs with results (Tudo and the one open always): seven don't fit.
+	var labels []string
+	var shown []int
+	cur := 0
 	for i, t := range optTabs {
-		labels[i] = fmt.Sprintf("%s (%d)", a.T(t), count[i])
+		if i != 0 && i != s.tab && count[i] == 0 {
+			continue
+		}
+		if i == s.tab {
+			cur = len(shown)
+		}
+		labels = append(labels, fmt.Sprintf("%s (%d)", a.T(t), count[i]))
+		shown = append(shown, i)
 	}
 	kids = append(kids, func(gtx C) D {
-		d, picked, ok := s.tabs.Layout(gtx, th, labels, s.tab)
-		if ok {
-			s.tab = picked
+		d, picked, ok := s.tabs.Layout(gtx, th, labels, cur)
+		if ok && picked < len(shown) {
+			s.tab = shown[picked]
 		}
 		return d
 	})
@@ -409,7 +427,14 @@ func (a *App) optGroupRows(g view.OptGroup, gk string) layout.Widget {
 					d := hv.Layout(gtx, func(gtx C) D {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx C) D { return a.Icons.Art(gtx, o.Item.ID, 28) }),
+							layout.Rigid(func(gtx C) D {
+								if o.SkillID > 0 { // a skill's buff
+									g := gtx
+									g.Constraints = layout.Exact(image.Pt(gtx.Dp(28), gtx.Dp(28)))
+									return layout.Center.Layout(g, func(gtx C) D { return a.Icons.Icon(gtx, view.SkillIcon(o.SkillID), 24) })
+								}
+								return a.Icons.Art(gtx, o.Item.ID, 28)
+							}),
 							layout.Rigid(Gap(5, 0)),
 							layout.Flexed(1, func(gtx C) D {
 								ws := []layout.Widget{T(th, optName(o)).Lines(2).Wrapping().W()}
@@ -457,7 +482,7 @@ func (a *App) optGroupRows(g view.OptGroup, gk string) layout.Widget {
 						id := o.Item.ID
 						if o.Kind == "item" {
 							a.Desk.ShowTip(func(gtx C) D { return a.compareTip(gtx, cur, id, nil) })
-						} else if o.Kind != "opt" {
+						} else if o.Kind != "opt" && id != 0 {
 							a.Desk.ShowTip(func(gtx C) D { return a.itemTip(gtx, id, nil) })
 						}
 					}
@@ -531,7 +556,7 @@ func (a *App) optGroupRows(g view.OptGroup, gk string) layout.Widget {
 		}
 		rows := withTiers(g.Options[0], B(th, g.Label).Sz(SmallText).C(ColTitleText).Wrapping().W(), true)
 		if isOpen() {
-			if g.Kind != "set" {
+			if g.Kind != "set" && g.Kind != "buff" {
 				rows = append(rows, Pad(Inset(0, labelW, 0, 0), T(th, a.T("atual")+": "+curName).Sz(SmallText).C(ColMuted).W()))
 			}
 			left := 0
@@ -868,7 +893,7 @@ func (a *App) stepsText(o view.OptOption) (refine, grade string) {
 }
 
 // The result tabs, and how many options a group shows before "Mostrar mais".
-var optTabs = []string{"Tudo", "Equip.", "Cartas", "Encant.", "BAs", "Visuais"}
+var optTabs = []string{"Tudo", "Equip.", "Cartas", "Encant.", "BAs", "Visuais", "Buffs"}
 
 const (
 	optShown = 6
@@ -879,6 +904,8 @@ const (
 func optTabOf(g view.OptGroup) int {
 	costume := strings.HasPrefix(g.Slot, "Costume_")
 	switch {
+	case g.Kind == "buff":
+		return 6
 	case costume || g.Kind == "set" && g.Slot == "set":
 		return 5
 	case g.Kind == "item":

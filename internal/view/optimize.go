@@ -37,6 +37,7 @@ type OptOptions struct {
 	Opts                   bool // random options of the worn items; best rolls on the items it suggests
 	Costumes               bool // enchant stones of the worn costumes, and their sets
 	Traits                 bool // also search trait distributions (4th classes)
+	Buffs                  bool // also the buffs not on (optbuffs.go)
 }
 
 // at is the refine and grade items are suggested at in a slot.
@@ -72,6 +73,12 @@ type optOption struct {
 	Opts     [][2]int    // items: the random options it was measured with
 	OptsText string
 	Parts    []ComboPart // Kind "set": the stones and where they go
+	// Kind "buff": the buff (a Build.Buffs key, or an Atk.States one with
+	// BuffState) and its value; SkillID is its icon.
+	Buff      string
+	BuffValue int
+	BuffState bool
+	SkillID   int
 }
 
 type optGroup struct {
@@ -315,7 +322,7 @@ func (s *Server) optimizeWith(ctx context.Context, b calc.Build, o OptOptions, l
 				current: e.Cards[i], pool: s.stones(sl)})
 		}
 	}
-	if len(pos) == 0 {
+	if len(pos) == 0 && !o.Buffs {
 		res.NoItems = true
 		return res
 	}
@@ -538,6 +545,12 @@ feed:
 		if len(opts) > 0 {
 			res.Groups = append(res.Groups, optGroup{Kind: "set", Slot: "cards", Label: tr(l, "Conjunto de cartas"), Options: opts})
 		}
+	}
+	if o.Buffs {
+		groups, n, done := s.buffGroupsOpt(ctx2, b, o.Goal, base, pct, l)
+		res.Groups = append(res.Groups, groups...)
+		res.Tested += n
+		res.Partial = res.Partial || !done
 	}
 	s.optDetails(ctx2, b, &res, o, pct, l)
 	// Biggest gains first.
