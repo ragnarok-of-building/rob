@@ -77,6 +77,14 @@ func TestBuffTimes(t *testing.T) {
 	if r.ASPD <= plain.ASPD {
 		t.Errorf("ASPD %d -> %d", plain.ASPD, r.ASPD)
 	}
+	// With Domínio Musical 10: 5 × 5 + 10 (bROWiki); the fixed cast stays.
+	b.Buffs = map[string]int{"swingdance": 105}
+	Normalize(&b, c)
+	r = Compute(b, c)
+	if r.Bonuses["bAspdRate"]-plain.Bonuses["bAspdRate"] != 35 || r.Bonuses["bFixedCastrate"]-plain.Bonuses["bFixedCastrate"] != -30 {
+		t.Errorf("Ritmo Contagiante 5 with Domínio Musical 10: ASPD %+d%%, fixed cast %+d%%, want +35%%, −30%%",
+			r.Bonuses["bAspdRate"]-plain.Bonuses["bAspdRate"], r.Bonuses["bFixedCastrate"]-plain.Bonuses["bFixedCastrate"])
+	}
 }
 
 // Every value of every buff gives at least one bonus, and nothing the
