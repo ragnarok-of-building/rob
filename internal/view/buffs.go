@@ -25,6 +25,7 @@ type buffGroup struct {
 	Items  []buffItem
 	Active int  // buffs on in this group (shown on the closed group)
 	Open   bool // the group starts open: support buffs, or any buff on
+	Wide   bool // one item a row: long labels (EXP e drop)
 }
 
 type buffItem struct {
@@ -247,7 +248,7 @@ func buffGroups(b calc.Build, c *gamedata.Catalog, l string) []buffGroup {
 			}
 		}
 		// EXP and drop: the manuals, the gums and VIP, each with its %.
-		g := buffGroup{Name: "EXP e drop"}
+		g := buffGroup{Name: "EXP e drop", Wide: true}
 		for _, ri := range calc.RateItems(c) {
 			key := calc.ConsumableKey(ri.Item.ID)
 			v := b.Buffs[key]
@@ -265,11 +266,11 @@ func buffGroups(b calc.Build, c *gamedata.Catalog, l string) []buffGroup {
 }
 
 // rateLabel is a rate item's name with what it gives: "Goma de Mascar
-// (drop +100%)"; VIP is "VIP", every length giving the same.
+// (drop +100%)"; VIP is one, every length giving the same.
 func rateLabel(ri calc.RateItem, l string) string {
 	name := ri.Item.Name.Get(l)
 	if ri.Exp > 0 && ri.Drop > 0 {
-		name = "VIP"
+		name = tr(l, "VIP (1, 7 ou 30 dias)") // every length gives the same
 	}
 	var parts []string
 	if ri.Exp > 0 {

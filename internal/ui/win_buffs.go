@@ -185,7 +185,11 @@ func (a *App) buffsBody(gtx C) D {
 			if q != "" {
 				det.Open, det.init = true, true
 			}
-			return det.Layout(gtx, th, title, g.Open, Grid(2, 8, 2, rows))
+			cols := 2
+			if g.Wide {
+				cols = 1
+			}
+			return det.Layout(gtx, th, title, g.Open, Grid(cols, 8, 2, rows))
 		})
 	}
 	kids = append(kids, T(th, a.T("Valores das descrições do cliente, do bROWiki e do latam-ro-calc. Os buffs entram nos atributos, no status e no dano; tempo de conjuração, velocidade de movimento e regeneração ficam de fora.")).Sz(SmallText).C(ColMuted).Wrapping().W())
