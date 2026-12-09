@@ -19,7 +19,7 @@ func init() {
 		bHit bFlee bCritical bCRate bHPlus bCritAtkRate bAspd bAspdRate bAspdFixed bAtk bBaseAtk bMatk bPAtk bSMatk bDef bMdef
 		bRes bMRes bMaxHPrate bMaxSPrate bAtkRate bMatkRate bShortAtkRate bLongAtkRate
 		bIgnoreDefRaceRate bIgnoreMdefRaceRate bIgnoreResRaceRate bIgnoreMresRaceRate bAddRace bAddEle bMagicAddEle bMagicAtkEle
-		bVariableCastrate bDelayrate`) {
+		bVariableCastrate bDelayrate bFixedCastrate bFixedCast`) {
 		buffBonusNames[n] = true
 	}
 }
@@ -54,6 +54,28 @@ func TestBuffsChangeStats(t *testing.T) {
 	Normalize(&b, &gamedata.Catalog{Jobs: map[int]*gamedata.Job{0: &j}, Skills: c.Skills})
 	if _, ok := b.Buffs["concentration"]; ok {
 		t.Error("Concentrar kept on a class that does not learn it")
+	}
+}
+
+// Ritmo Contagiante and the typed times of Outros reach the status: ASPD %,
+// flat ASPD, variable cast, fixed cast (% and ms) and the after-cast delay,
+// the reductions typed as positive numbers.
+func TestBuffTimes(t *testing.T) {
+	c := &gamedata.Catalog{Jobs: map[int]*gamedata.Job{0: {ID: 0, MaxBaseLv: 99, MaxJobLv: 10, Parent: -1,
+		BaseHP: make([]int, 99), BaseSP: make([]int, 99), JobBonus: make([][12]int, 11), BaseASPD: map[string]int{"Fist": 40}}}}
+	b := Build{Job: 0, BaseLv: 50, JobLv: 1, Stats: [6]int{50, 50, 50, 50, 50, 50}}
+	plain := Compute(b, c)
+	b.Buffs = map[string]int{"swingdance": 5, "x_after": 10, "x_aspdrate": 7, "x_aspd": 2, "x_varcast": 15, "x_fixcast": 20, "x_fixcastms": 300}
+	Normalize(&b, c)
+	r := Compute(b, c)
+	want := map[string]int{"bAspdRate": 25 + 7, "bAspd": 2, "bFixedCastrate": -30 - 20, "bFixedCast": -300, "bDelayrate": -10, "bVariableCastrate": -15}
+	for k, v := range want {
+		if got := r.Bonuses[k] - plain.Bonuses[k]; got != v {
+			t.Errorf("%s %+d, want %+d", k, got, v)
+		}
+	}
+	if r.ASPD <= plain.ASPD {
+		t.Errorf("ASPD %d -> %d", plain.ASPD, r.ASPD)
 	}
 }
 

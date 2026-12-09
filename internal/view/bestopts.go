@@ -31,6 +31,7 @@ var BAGoals = [][2]string{
 	{GoalCast, "Conjuração variável"}, {GoalASPD, "ASPD"}, {GoalMaxHP, "HP máx."},
 	{GoalPhysDef, "Defesa física"}, {GoalMagDef, "Defesa mágica"}, {GoalCRate, "C.RATE"},
 	{GoalFixed, "Conjuração fixa"}, {GoalCrit, "Crítico"}, {GoalCritDmg, "Dano crítico"},
+	{GoalExp, "EXP"}, {GoalDrop, "Drop"},
 }
 
 // needsTarget reports a goal measured against the damage window's target.

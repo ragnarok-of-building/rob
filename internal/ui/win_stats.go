@@ -108,7 +108,7 @@ func (a *App) statsBody(gtx C) D {
 	var goals []Option
 	for _, g := range view.BAGoals {
 		if g[0] != view.GoalFixed { // no attribute shortens the fixed cast
-			goals = append(goals, Option{g[0], a.T(g[1])})
+			goals = append(goals, Option{g[0], a.T(a.goalName(g[1]))})
 		}
 	}
 	left := a.T("Só os pontos que sobram")
@@ -168,7 +168,7 @@ func (a *App) statsBody(gtx C) D {
 			a.SetBuild(a.V.ApplyStats(a.Build(), res.Cols[best].Stats))
 			a.Say(a.T("Atributos aplicados."), false)
 		}
-		head := fmt.Sprintf("%s · %s: %d · %s", a.T(goalLabel(res.Goal)), a.T("pontos"), res.Budget, fmt.Sprintf(a.T("%d distribuições testadas"), res.Tested))
+		head := fmt.Sprintf("%s · %s: %d · %s", a.T(a.goalName(goalLabel(res.Goal))), a.T("pontos"), res.Budget, fmt.Sprintf(a.T("%d distribuições testadas"), res.Tested))
 		if res.Target != "" {
 			head = a.T("Alvo") + ": " + res.Target + " · " + head
 		}

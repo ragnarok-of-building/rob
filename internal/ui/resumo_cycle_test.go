@@ -57,6 +57,10 @@ func TestResumoCycleTab(t *testing.T) {
 	if got := cycle(); !slices.Equal(got, []int{eg, fi, 0}) || !a.cycle.adding {
 		t.Fatalf("cycle %v (list open: %v), want [%d %d 0] with the list open", got, a.cycle.adding, eg, fi)
 	}
+	// The green notice names the step just added.
+	if want := "Passo 3 adicionado ao ciclo: Ataque básico"; a.cycle.added != want {
+		t.Errorf("notice %q, want %q", a.cycle.added, want)
+	}
 	step(func() { a.cycle.add.Click() }) // Voltar
 	if a.cycle.adding {
 		t.Fatal("Voltar left the list open")

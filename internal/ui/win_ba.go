@@ -134,7 +134,7 @@ func (a *App) baBody(gtx C) D {
 	}
 	goals := make([]Option, len(view.BAGoals))
 	for i, g := range view.BAGoals {
-		goals[i] = Option{g[0], a.T(g[1])}
+		goals[i] = Option{g[0], a.T(a.goalName(g[1]))}
 	}
 	kids := []layout.Widget{
 		Row(6, T(th, a.T("Peça")).W(), func(gtx C) D {
@@ -181,7 +181,7 @@ func (a *App) baBody(gtx C) D {
 	if res.Target != "" {
 		head += " · " + res.Target
 	}
-	head += " · " + a.T(goalLabel(res.Goal)) + ": " + res.Base
+	head += " · " + a.T(a.goalName(goalLabel(res.Goal))) + ": " + res.Base
 	if busy {
 		head += " · " + a.T("Calculando…")
 	}

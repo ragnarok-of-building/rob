@@ -169,6 +169,28 @@ func (s *Server) stepsOf(ctx context.Context, b calc.Build, slots []string, chan
 	return out
 }
 
+// itemSteps are what item id gives in slot, against the build as it is, at
+// the refines above refine that add to it.
+func (s *Server) itemSteps(ctx context.Context, b calc.Build, slot string, id, refine, grade int, goal string, pct func(float64) string) []OptStep {
+	base := s.optScore(b, goal)
+	least := base * optStepMin / 100
+	if st := statGoals[goal].step; statGoal(goal) && st > 0 {
+		least = st
+	}
+	var out []OptStep
+	last := s.optScore(s.swapAt(b, slot, id, refine, grade), goal)
+	for _, r := range stepRefines {
+		if r <= refine || r > calc.MaxRefine(slot) || ctx.Err() != nil {
+			continue
+		}
+		if v := s.optScore(s.swapAt(b, slot, id, r, grade), goal); v-last >= least && v > base*1.0005 {
+			out = append(out, OptStep{Refine: r, Grade: grade, Gain: pct(v)})
+			last = v
+		}
+	}
+	return out
+}
+
 // optTiers are the levels of the family in the position, with what each
 // gives against the build as it is.
 func (s *Server) optTiers(p optPosition, vals []float64, fam string, pct func(float64) string, kind, l string) []optOption {
@@ -225,6 +247,17 @@ func (s *Server) optDetails(ctx context.Context, b calc.Build, res *optResult, o
 		op := &res.Groups[list[i].g].Options[list[i].k]
 		switch op.Kind {
 		case "item":
+			if op.Later {
+				// What it gives at the refines above; applied at the best one
+				// up to laterRefine, where it was found.
+				op.Steps = s.itemSteps(ctx, b, op.Slot, op.Item.ID, op.Refine, op.Grade, o.Goal, pct)
+				for i, st := range op.Steps {
+					if i == 0 || st.Refine <= laterRefine {
+						op.Refine = st.Refine
+					}
+				}
+				return
+			}
 			if !o.Opts {
 				return
 			}

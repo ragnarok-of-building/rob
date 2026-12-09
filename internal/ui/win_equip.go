@@ -1271,7 +1271,7 @@ func (a *App) bestStatus() string {
 		return a.T("Testando todos os itens do slot…")
 	}
 	if s.card >= 0 {
-		msg := fmt.Sprintf(a.T("Melhores de %d cartas, %s, contra o build atual."), res.Tested, a.T(bestGoalLabel(s.bestCardGoal)))
+		msg := fmt.Sprintf(a.T("Melhores de %d cartas, %s, contra o build atual."), res.Tested, a.T(a.goalName(bestGoalLabel(s.bestCardGoal))))
 		if res.Partial {
 			msg += " " + a.T("(parou no limite de tempo)")
 		}
@@ -1281,7 +1281,7 @@ func (a *App) bestStatus() string {
 	if s.bestGrade > 0 {
 		g = " " + a.T("grau") + " " + string("DCBA"[s.bestGrade-1])
 	}
-	msg := fmt.Sprintf(a.T("Melhores de %d itens a +%d%s, %s."), res.Tested, s.bestRefine, g, a.T(bestGoalLabel(s.bestCardGoal)))
+	msg := fmt.Sprintf(a.T("Melhores de %d itens a +%d%s, %s."), res.Tested, s.bestRefine, g, a.T(a.goalName(bestGoalLabel(s.bestCardGoal))))
 	if res.Partial {
 		msg += " " + a.T("(parou no limite de tempo)")
 	}
@@ -1369,22 +1369,26 @@ var bestGoals = [][2]string{
 	{view.GoalASPD, "pela ASPD"},
 	{view.GoalCrit, "pelo crítico"},
 	{view.GoalCritDmg, "pelo dano crítico"},
+	{view.GoalExp, "pela EXP"},
+	{view.GoalDrop, "pelo drop"},
 }
 
 // goalOptions are the goals of the optimizer and of Comparar talentos.
 func (a *App) goalOptions() []Option {
-	return []Option{{view.GoalDamage, a.T("Dano")}, {view.GoalPhysDef, a.T("Defesa física")}, {view.GoalMagDef, a.T("Defesa mágica")},
+	return []Option{{view.GoalDamage, a.T(a.goalName("Dano"))}, {view.GoalPhysDef, a.T("Defesa física")}, {view.GoalMagDef, a.T("Defesa mágica")},
 		{view.GoalMaxHP, a.T("HP máx.")}, {view.GoalCRate, a.T("C.Rate")},
 		{view.GoalFixed, a.T("Fechar conj. fixa")}, {view.GoalCast, a.T("Fechar conj. variável")}, {view.GoalAfter, a.T("Pós-conjuração")},
-		{view.GoalASPD, a.T("ASPD")}, {view.GoalCrit, a.T("Crítico")}, {view.GoalCritDmg, a.T("Dano crítico")}}
+		{view.GoalASPD, a.T("ASPD")}, {view.GoalCrit, a.T("Crítico")}, {view.GoalCritDmg, a.T("Dano crítico")},
+		{view.GoalExp, a.T("EXP")}, {view.GoalDrop, a.T("Drop")}}
 }
 
 // bestGoalOptions are the goals of Melhor item and Melhor carta.
 func (a *App) bestGoalOptions() []Option {
-	return []Option{{view.GoalDamage, a.T("Melhor dano")}, {view.GoalPhysDef, a.T("Melhor defesa física")}, {view.GoalMagDef, a.T("Melhor defesa mágica")},
+	return []Option{{view.GoalDamage, a.T(a.goalName("Melhor dano"))}, {view.GoalPhysDef, a.T("Melhor defesa física")}, {view.GoalMagDef, a.T("Melhor defesa mágica")},
 		{view.GoalMaxHP, a.T("Melhor HP máx.")}, {view.GoalCRate, a.T("Melhor C.Rate")},
 		{view.GoalFixed, a.T("Melhor conj. fixa")}, {view.GoalCast, a.T("Melhor conj. variável")}, {view.GoalAfter, a.T("Melhor pós-conjuração")},
-		{view.GoalASPD, a.T("Melhor ASPD")}, {view.GoalCrit, a.T("Melhor crítico")}, {view.GoalCritDmg, a.T("Melhor dano crítico")}}
+		{view.GoalASPD, a.T("Melhor ASPD")}, {view.GoalCrit, a.T("Melhor crítico")}, {view.GoalCritDmg, a.T("Melhor dano crítico")},
+		{view.GoalExp, a.T("Melhor EXP")}, {view.GoalDrop, a.T("Melhor drop")}}
 }
 
 func bestGoalLabel(goal string) string {
@@ -1464,4 +1468,25 @@ func (a *App) runBestCard() {
 func (a *App) showPicker() {
 	a.wSlot.scroll.List.Position.First = 0
 	a.wSlot.scroll.List.Position.Offset = 1 << 20 // the list clamps it to the end
+}
+
+// cycleGoalNames are the damage goals' names when the build has a cycle:
+// every damage goal measures it then (view.damageScore).
+var cycleGoalNames = map[string]string{
+	"Dano":               "Dano do ciclo",
+	"Melhor dano":        "Melhor dano do ciclo",
+	"Dano por uso":       "Dano do ciclo",
+	"Dano por segundo":   "Dano por segundo do ciclo",
+	"pelo dano esperado": "pelo dano do ciclo",
+}
+
+// goalName is a goal's label (Portuguese, for a.T): the cycle's for the
+// damage goals when the build has a cycle.
+func (a *App) goalName(label string) string {
+	if c, ok := cycleGoalNames[label]; ok {
+		if cv := a.View().Cycle; cv != nil && cv.LapMs > 0 {
+			return c
+		}
+	}
+	return label
 }

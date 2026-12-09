@@ -297,13 +297,17 @@ func (a *App) optResult(r view.OptResult) layout.Widget {
 		measure = a.T("Crítico atual")
 	case view.GoalCritDmg:
 		measure = a.T("Dano crítico atual")
+	case view.GoalExp:
+		measure = a.T("EXP atual")
+	case view.GoalDrop:
+		measure = a.T("Drop atual")
 	}
 	head := []layout.Widget{Row(4, T(th, a.T("Alvo")+":").W(), B(th, r.Target).W())}
 	if r.Goal == view.GoalDamage || r.Goal == "" {
 		head[0] = Row(4, T(th, a.T("Alvo")+":").W(), B(th, r.Target).W(), T(th, "· "+r.Attack).W())
 	}
 	switch r.Goal {
-	case view.GoalDamage, "", view.GoalPhysDef, view.GoalMagDef:
+	case view.GoalDamage, "", view.GoalPhysDef, view.GoalMagDef, view.GoalExp, view.GoalDrop: // against the target (EXP and drop by its race)
 	case view.GoalFixed: // the skill's cast, no target
 		head = []layout.Widget{Row(4, T(th, a.T("Habilidade")+":").W(), B(th, r.Attack).W())}
 	default: // numbers of the status window: no target

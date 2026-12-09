@@ -61,6 +61,7 @@ var inPlace = map[uint32]uint32{
 	0xe9eef8: 0x333f58, 0xcfd8ea: 0x28324a, 0xfbfcff: 0x1c2027,
 	0xe4e6ea: 0x2a2f39, 0xfff4cf: 0x453c1e, 0xf4f6fa: 0x2a303b,
 	0xff6b6b: 0xff7b7b, 0xffffff: 0xffffff, // chat error; the gear's glow
+	0x2e7d32: 0x2e7d32, // the Ciclo tab's "added" green (white text on it in both themes)
 }
 
 // lightOf keeps the named colors' light versions.
