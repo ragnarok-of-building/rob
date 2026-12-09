@@ -112,10 +112,10 @@ func (t *statSearch) with(st [6]int) calc.Build {
 func (s *Server) goalScore(b calc.Build, r calc.Result, goal string) float64 {
 	switch goal {
 	case GoalDamage, "":
-		return s.damageView(b, r, "pt").Dmg.Expected
+		return s.damageScore(b, r)
 	case GoalDPS:
-		d := s.damageView(b, r, "pt")
-		return d.Dmg.Expected * d.Timing.PerSec
+		_, dps := s.attackDamage(b, r)
+		return dps
 	}
 	if statGoal(goal) {
 		return s.statScore(b, r, goal)
@@ -648,8 +648,7 @@ func (s *Server) statRows(cols []StatCol, goal, l string) []CompareRow {
 		r := calc.Compute(cl.Build, c)
 		data[i].r = r
 		if c.Monster(cl.Build.Target) != nil {
-			d := s.damageView(cl.Build, r, "pt")
-			data[i].dmg, data[i].dps = d.Dmg.Expected, d.Dmg.Expected*d.Timing.PerSec
+			data[i].dmg, data[i].dps = s.attackDamage(cl.Build, r)
 		}
 	}
 	// row: higher is better unless lower; pct shows the change in %.
@@ -691,8 +690,14 @@ func (s *Server) statRows(cols []StatCol, goal, l string) []CompareRow {
 		}
 	}
 	if data[0].dmg > 0 {
-		addRow(row("Dano por uso", goal == GoalDamage, true, false, func(d colData) float64 { return d.dmg }, num))
-		addRow(row("Dano por segundo", goal == GoalDPS, true, false, func(d colData) float64 { return d.dps }, num))
+		if s.cycleGoal(cols[0].Build, GoalDamage) {
+			// With a cycle the damage goal is the cycle's damage per second.
+			addRow(row("Dano por volta do ciclo", false, true, false, func(d colData) float64 { return d.dmg }, num))
+			addRow(row("Dano por segundo do ciclo", goal == GoalDamage || goal == GoalDPS, true, false, func(d colData) float64 { return d.dps }, num))
+		} else {
+			addRow(row("Dano por uso", goal == GoalDamage, true, false, func(d colData) float64 { return d.dmg }, num))
+			addRow(row("Dano por segundo", goal == GoalDPS, true, false, func(d colData) float64 { return d.dps }, num))
+		}
 	}
 	switch goal {
 	case GoalDamage, GoalDPS:

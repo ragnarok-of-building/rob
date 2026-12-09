@@ -274,7 +274,7 @@ func (a *App) optResult(r view.OptResult) layout.Widget {
 	}
 	measure := a.T("Dano esperado atual")
 	if r.Cycle {
-		measure = a.T("Dano esperado por volta do ciclo")
+		measure = a.T("Dano por segundo do ciclo")
 	}
 	switch r.Goal {
 	case view.GoalPhysDef:

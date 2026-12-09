@@ -17,7 +17,9 @@ func TestCycleClock(t *testing.T) {
 	if lap != 5000 {
 		t.Errorf("lap %v ms, want 5000 (Explosão Galática's cooldown)", lap)
 	}
-	want := []CycleStepTime{{1110, 0, 520}, {0, 500, 520}, {0, 0, 520}, {0, 135, 520}, {0, 0, 520}, {0, 135, 520}}
+	// The motion runs during the cast: Firmamento (0,5 s) and Chute
+	// Meia-Lua (0,135 s) take 0,52 s each, start to start, not cast + 0,52 s.
+	want := []CycleStepTime{{1880, 0, 520}, {0, 500, 20}, {0, 0, 520}, {0, 135, 385}, {0, 0, 520}, {0, 135, 385}}
 	for i, w := range want {
 		if steps[i] != w {
 			t.Errorf("step %d: %+v, want %+v", i+1, steps[i], w)
@@ -53,5 +55,26 @@ func TestCycleClock(t *testing.T) {
 	}
 	if s, lap := CycleClock(nil, nil); s != nil || lap != 0 {
 		t.Errorf("empty cycle: %v, %v", s, lap)
+	}
+}
+
+// One skill alone, as latam-ro-calc times it: max(cast + max(after-cast
+// delay, cooldown), attack motion), the motion running during the cast; and
+// the same pace from CycleClock.
+func TestMotionDuringCast(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		t    Timing
+		want int
+	}{
+		{"cast longer than the motion", Timing{CastMs: 1000, AfterMs: 230, MotionMs: 740}, 1230},
+		{"motion longer than cast + delay", Timing{CastMs: 300, AfterMs: 230, MotionMs: 740}, 740},
+		{"no cast", Timing{AfterMs: 230, MotionMs: 740}, 740},
+		{"cooldown", Timing{CastMs: 500, AfterMs: 300, CooldownMs: 2000, MotionMs: 740}, 2500},
+		{"Earth Drive: no motion floor", Timing{AfterMs: 100, MotionMs: 520, NoMotionFloor: true}, 100},
+	} {
+		if _, lap := CycleClock([]Timing{tc.t}, []int{1}); int(lap) != tc.want {
+			t.Errorf("%s: lap %v ms, want %d", tc.name, lap, tc.want)
+		}
 	}
 }

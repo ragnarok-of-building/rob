@@ -92,7 +92,7 @@ func (a *App) cyclePanel(gtx C) D {
 		func(gtx C) D { return Button{Label: "+ " + a.T("Adicionar passo")}.Layout(gtx, th, &s.add) },
 		func(gtx C) D { return Button{Label: a.T("Limpar"), Disabled: n == 0}.Layout(gtx, th, &s.clear) },
 	)
-	note := T(th, a.T("Dano esperado por uso de cada skill contra o alvo, com os buffs e o elemento do build. Tempo do passo: espera (recarga da própria skill) + conjuração + o maior entre a pós-conjuração e a velocidade de ataque. A volta se repete; a duração é a de uma volta com o ciclo já rodando.")).Sz(SmallText).C(ColMuted).Wrapping().W()
+	note := T(th, a.T("Dano esperado por uso de cada skill contra o alvo, com os buffs e o elemento do build. Tempo do passo: espera (recarga da própria skill) + o maior entre conjuração + pós-conjuração e a velocidade de ataque (que corre junto com a conjuração, como no LATAM Tools). A volta se repete; a duração é a de uma volta com o ciclo já rodando.")).Sz(SmallText).C(ColMuted).Wrapping().W()
 	if n == 0 {
 		return Col(6,
 			T(th, a.T("Monte uma sequência de skills: o ciclo repete essa ordem e soma o dano e o tempo de cada volta.")).C(ColLabel).Wrapping().W(),
@@ -113,7 +113,7 @@ func (a *App) cyclePanel(gtx C) D {
 	ws = append(ws, func(gtx C) D { return a.cycleSteps(gtx, cv) }, buttons)
 	if i := cv.IdleStep; i >= 0 {
 		st := cv.Steps[i]
-		msg := fmt.Sprintf(a.T("O %dº passo espera %s pela recarga de %s. Esse tempo parado pode receber outros passos."), i+1, a.seconds(st.WaitMs), st.Name)
+		msg := fmt.Sprintf(a.T("O %dº passo espera %s pela recarga de %s: a volta não fica mais curta que essa recarga, então mais velocidade (ASPD, conjuração, pós) só aumenta esse tempo parado. Ele pode receber outros passos."), i+1, a.seconds(st.WaitMs), st.Name)
 		ws = append(ws, func(gtx C) D {
 			bg, line, ink := cycleWaitColors()
 			return Box{Bg: bg, Line: line, Radius: 3, Pad: Inset(5, 8, 5, 8)}.Layout(gtx, func(gtx C) D {

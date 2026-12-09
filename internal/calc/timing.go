@@ -18,7 +18,10 @@ type Timing struct {
 	AfterMs                 int // after-cast delay
 	CooldownMs              int
 	MotionMs                int // the attack motion of the build's ASPD
-	CycleMs                 int // from one use to the next
+	// NoMotionFloor: the skill is not paced by the attack motion (only its
+	// own after-cast delay holds the next action back).
+	NoMotionFloor bool
+	CycleMs       int // from one use to the next
 	// Limit sets the pace: "cast", "after", "cooldown" or "aspd".
 	Limit  string
 	PerSec float64 // uses per second
@@ -51,11 +54,25 @@ func motionMs(aspd int) int {
 	return max(1, (200-min(aspd, 199))*20)
 }
 
+// noMotionFloor are the skills the attack motion does not pace: their own
+// after-cast delay releases the next action (latam-ro-calc's
+// ignoreAspdFloor: only Earth Drive, as reported to it).
+var noMotionFloor = map[string]bool{"LG_EARTHDRIVE": true}
+
+// motionFloor is the least time from one use's start to the next: the
+// attack motion, or none for the skills it does not pace.
+func (t Timing) motionFloor() int {
+	if t.NoMotionFloor {
+		return 0
+	}
+	return t.MotionMs
+}
+
 // AttackTiming works out the attack's pace: a basic attack every motion;
-// a skill every cast + the longest of its after-cast delay, its cooldown
-// and the motion. The times come from rAthena's skill_db (Skill.Times),
-// LATAM's own where latam-ro-calc has them (latamTimings), with the
-// build's cast, delay and cooldown bonuses.
+// a skill every cast + the longest of its after-cast delay and its cooldown,
+// at least the motion apart (start to start). The times come from rAthena's
+// skill_db (Skill.Times), LATAM's own where latam-ro-calc has them
+// (latamTimings), with the build's cast, delay and cooldown bonuses.
 func AttackTiming(r Result, c *gamedata.Catalog, skillID, lv int) Timing {
 	t := Timing{MotionMs: motionMs(r.ASPD)}
 	sk := c.Skills[skillID]

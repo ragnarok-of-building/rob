@@ -312,9 +312,8 @@ func (s *Server) baScore(b calc.Build, goal string) float64 {
 	c := s.opt.Catalog
 	switch goal {
 	case GoalDPS:
-		r := calc.Compute(b, c)
-		d := s.damageView(b, r, "pt")
-		return d.Dmg.Expected * d.Timing.PerSec
+		_, dps := s.attackDamage(b, calc.Compute(b, c))
+		return dps
 	}
 	if statGoal(goal) { // the number itself (optgoals.go)
 		return goalValue(goal, s.optScore(b, goal))
