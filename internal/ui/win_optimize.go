@@ -267,6 +267,9 @@ func (a *App) optResult(r view.OptResult) layout.Widget {
 		return note(a.T("Nada para testar: marque itens, ou equipe itens com slot de carta."))
 	}
 	measure := a.T("Dano esperado atual")
+	if r.Cycle {
+		measure = a.T("Dano esperado por volta do ciclo")
+	}
 	switch r.Goal {
 	case view.GoalPhysDef:
 		measure = a.T("HP efetivo atual vs golpes físicos do alvo")

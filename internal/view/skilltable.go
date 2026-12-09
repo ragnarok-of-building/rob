@@ -31,12 +31,8 @@ func (s *Server) skillTable(b calc.Build, r calc.Result, l string) []skillRow {
 		return nil
 	}
 	ids := []int{0}
-	for id, lv := range b.Skills {
-		sk := c.Skills[id]
-		if sk == nil || lv <= 0 || sk.Free() {
-			continue
-		}
-		if _, ok := sk.RatioAt(lv); ok || calc.FormulaFor(c, b.Phase, b.Job, sk.Code) != nil {
+	for id := range b.Skills {
+		if id != 0 && s.tableAttack(b, id) {
 			ids = append(ids, id)
 		}
 	}

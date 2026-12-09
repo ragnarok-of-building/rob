@@ -2,6 +2,7 @@ package view
 
 import (
 	"math"
+	"strings"
 
 	"ragnarok-of-building/internal/calc"
 )
@@ -119,4 +120,70 @@ func (s *Server) cycleView(b calc.Build, r calc.Result, d damageView, l string) 
 	}
 	cv.KillMs, cv.KillUses = calc.CycleKill(ts, keys, rounded, d.Target.HP, cycleKillUses)
 	return cv
+}
+
+// cycleDamage is the optimizer's damage objective when b has a cycle: the
+// expected damage of a lap, each attack computed as the damage table
+// computes it (at its learned level, the chosen one with its own settings).
+// Attacks the build no longer has are left out, as the Ciclo tab does; ok is
+// false when b has no cycle or none of its attacks does damage. The build
+// must already be normalized.
+func (s *Server) cycleDamage(b calc.Build) (dmg float64, ok bool) {
+	c := s.opt.Catalog
+	if len(b.Cycle) == 0 || c.Monster(b.Target) == nil {
+		return 0, false
+	}
+	r := calc.Compute(b, c)
+	per := map[int]float64{}
+	for _, id := range b.Cycle {
+		e, seen := per[id]
+		if !seen {
+			e = -1
+			if s.tableAttack(b, id) {
+				nb := b
+				nb.Atk = calc.AttackChoice{Skill: id, Level: b.Skills[id], Element: b.Atk.Element, States: b.Atk.States}
+				if id == b.Atk.Skill {
+					nb.Atk = b.Atk
+				}
+				if d := s.damageView(nb, r, "pt"); d.Dmg.Avg > 0 || id == 0 {
+					e = d.Dmg.Expected
+				}
+			}
+			per[id] = e
+		}
+		if e >= 0 {
+			dmg, ok = dmg+e, true
+		}
+	}
+	return dmg, ok
+}
+
+// tableAttack: id is an attack the damage table may list for b (the basic
+// attack, or a learned skill with a formula or a % in its description).
+func (s *Server) tableAttack(b calc.Build, id int) bool {
+	if id == 0 {
+		return true
+	}
+	c := s.opt.Catalog
+	sk, lv := c.Skills[id], b.Skills[id]
+	if sk == nil || lv <= 0 || sk.Free() {
+		return false
+	}
+	_, ok := sk.RatioAt(lv)
+	return ok || calc.FormulaFor(c, b.Phase, b.Job, sk.Code) != nil
+}
+
+// cycleName is b's cycle as text ("Ciclo: A → B → A"), "" without one.
+func (s *Server) cycleName(b calc.Build, l string) string {
+	if len(b.Cycle) == 0 {
+		return ""
+	}
+	names := make([]string, len(b.Cycle))
+	for i, id := range b.Cycle {
+		names[i] = tr(l, "Ataque básico")
+		if sk := s.opt.Catalog.Skills[id]; sk != nil {
+			names[i] = sk.Name.Get(l)
+		}
+	}
+	return tr(l, "Ciclo") + ": " + strings.Join(names, " → ")
 }

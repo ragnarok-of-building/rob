@@ -65,8 +65,9 @@ func (s *Server) effectiveHP(b calc.Build, physical bool) float64 {
 	return float64(r.HP) / pass
 }
 
-// optScore is what the optimizer raises: expected damage, effective HP or a
-// number of the status window (optgoals.go).
+// optScore is what the optimizer raises: expected damage (of a lap of the
+// cycle when the build has one, else of a use of the attack), effective HP
+// or a number of the status window (optgoals.go).
 func (s *Server) optScore(b calc.Build, goal string) float64 {
 	switch goal {
 	case GoalPhysDef:
@@ -76,6 +77,9 @@ func (s *Server) optScore(b calc.Build, goal string) float64 {
 	}
 	if statGoal(goal) {
 		return s.statScore(b, calc.Compute(b, s.opt.Catalog), goal)
+	}
+	if d, ok := s.cycleDamage(b); ok {
+		return d
 	}
 	return s.optExpected(b)
 }

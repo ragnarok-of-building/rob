@@ -121,10 +121,7 @@ func (v *Views) BestOpts(ctx context.Context, b calc.Build, slot, goal string, k
 	if m != nil {
 		res.Target = m.NameIn(l)
 	}
-	res.Attack = tr(l, "Ataque básico")
-	if sk := c.Skills[b.Atk.Skill]; sk != nil {
-		res.Attack = sk.Name.Get(l) + " " + tr(l, "Nv.") + " " + strconv.Itoa(b.Atk.Level)
-	}
+	res.Attack = s.attackLabel(b, goal, l)
 	if needsTarget(goal) && m == nil {
 		res.NoTarget = true
 		return res
