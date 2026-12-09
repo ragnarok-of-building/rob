@@ -88,6 +88,7 @@ type App struct {
 	menu   menuState
 	basic  basicState
 	hlist  historyState
+	toast  toastState
 	status statusState
 	equip  equipState
 	char   charState
@@ -397,6 +398,7 @@ func (a *App) Frame(gtx C) D {
 	}
 	d := a.Desk.Layout(gtx, a.Th)
 	a.layoutModal(gtx)
+	a.layoutToast(gtx)
 	a.mu.Lock()
 	save := a.needSave
 	a.needSave = false

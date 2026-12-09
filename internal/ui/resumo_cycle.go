@@ -422,6 +422,11 @@ func (a *App) cycleAdd(gtx C, cv *view.CycleView) D {
 		if cl.Clicked(gtx) {
 			id := o.Skill
 			a.editCycle(func(c []int) []int { return append(c, id) })
+			name := o.Name
+			if id != 0 {
+				name += " " + a.T("Nv.") + " " + strconv.Itoa(o.Level)
+			}
+			a.Toast(fmt.Sprintf(a.T("Passo %d adicionado ao ciclo: %s"), len(a.Build().Cycle), name))
 		}
 	}
 	head := func(gtx C) D {
