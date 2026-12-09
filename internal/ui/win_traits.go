@@ -27,6 +27,7 @@ type traitsState struct {
 	apply     [8]widget.Clickable
 	optApply  widget.Clickable
 	applyBest widget.Clickable // the summary's
+	pointLocks
 
 	res  *view.TraitView
 	key  string // build of res, to say when it is stale
@@ -52,7 +53,7 @@ func (a *App) runTraits() {
 	a.mu.Lock()
 	s.seq++
 	seq, b, lang := s.seq, a.b.Clone(), a.Lang
-	o := view.TraitOptions{Goal: s.goalVal, AnyLevel: s.anyLevel}
+	o := view.TraitOptions{Goal: s.goalVal, AnyLevel: s.anyLevel, Locked: s.locked, Min: s.min}
 	s.busy = true
 	if s.stop != nil {
 		s.stop() // a new search replaces the one running
@@ -141,10 +142,17 @@ func (a *App) traitsBody(gtx C) D {
 			},
 		),
 	}
+	if res == nil || !res.NotFourth {
+		kids = append(kids, a.locksPanel(&s.pointLocks, traitNames, a.Build().Traits, 0,
+			"Travado: o talento fica no número ao lado. Destravado, o número é o mínimo: a busca não desce dele.",
+			a.runTraits))
+	}
 	switch {
 	case res == nil:
 	case res.NotFourth:
 		kids = append(kids, note(a.T("Só as classes de 4ª têm talentos.")))
+	case res.TooHigh:
+		kids = append(kids, note(a.T("Os mínimos e cadeados gastam mais pontos do que o nível dá.")))
 	case res.NoTarget:
 		kids = append(kids, note(a.T("Escolha um alvo na janela de dano (Alt+D) primeiro.")))
 	case res.NoDamage:

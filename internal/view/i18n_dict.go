@@ -55,6 +55,7 @@ var dict = map[string][2]string{
 	"Travado: o atributo fica no número ao lado. Destravado, o número é o mínimo: a busca não desce dele (ex.: a DES que a classe precisa).": {
 		"Locked: the stat stays at the number beside it. Unlocked, the number is the minimum: the search never goes below it (e.g. the DEX the class needs).",
 		"Bloqueado: el atributo queda en el número al lado. Desbloqueado, el número es el mínimo: la búsqueda no baja de él (p. ej., la DES que necesita la clase)."},
+	"Travado: o talento fica no número ao lado. Destravado, o número é o mínimo: a busca não desce dele.": {"Locked: the trait stays at the number beside it. Unlocked, the number is the minimum: the search never goes below it.", "Bloqueado: el rasgo queda en el número al lado. Desbloqueado, el número es el mínimo: la búsqueda no baja de él."},
 	"travar":  {"lock", "bloquear"},
 	"travado": {"locked", "bloqueado"},
 	"mín.":    {"min.", "mín."},

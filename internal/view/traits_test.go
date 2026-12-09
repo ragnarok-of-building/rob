@@ -161,3 +161,48 @@ func TestTraitBudget(t *testing.T) {
 		t.Errorf("%s costs a skill point", sk.Name.Get("pt"))
 	}
 }
+
+// TestCompareTraitsLocks: a locked trait stays at its number in every
+// column but the current one, a minimum is never gone under, and more than
+// the level gives is TooHigh.
+func TestCompareTraitsLocks(t *testing.T) {
+	const path = "../../data/gen/catalog.json.gz"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("no generated catalog")
+	}
+	c, err := gamedata.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const bow = 700034
+	if c.Items[bow] == nil {
+		t.Skip("catalog without the bow")
+	}
+	v, err := New(Options{Catalog: c})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := 0
+	for id, j := range c.Jobs {
+		if j.Code == "JT_WINDHAWK" {
+			job = id
+		}
+	}
+	b := calc.Build{Job: job, BaseLv: 250, JobLv: 50, Stats: [6]int{1, 100, 1, 1, 120, 100}, Traits: [6]int{100, 0, 0, 0, 0, 97}, Target: 21067,
+		Equip: map[string]calc.Equip{calc.Weapon: {Item: bow, Refine: 12}}}
+	// POW locked at 30, CON at least 40.
+	o := TraitOptions{Locked: [6]bool{true}, Min: [6]int{30, 0, 0, 0, 40, 0}}
+	r := v.CompareTraits(context.Background(), b, o, "pt")
+	if r.TooHigh || len(r.Cols) < 2 {
+		t.Fatalf("too high %v, columns %d", r.TooHigh, len(r.Cols))
+	}
+	for _, col := range r.Cols[1:] {
+		if col.Traits[0] != 30 || col.Traits[4] < 40 {
+			t.Errorf("%s: %v, want POW 30 and CON 40 or more", col.Title, col.Traits)
+		}
+	}
+	o.Min = [6]int{150, 0, 0, 0, 150, 0}
+	if r := v.CompareTraits(context.Background(), b, o, "pt"); !r.TooHigh {
+		t.Error("300 points of locks and minimums: want TooHigh")
+	}
+}
