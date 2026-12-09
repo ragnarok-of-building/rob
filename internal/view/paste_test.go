@@ -12,7 +12,8 @@ import (
 	"ragnarok-of-building/internal/calc"
 )
 
-// fakePaste is a paste.rs stand-in: POST / stores, GET /ID returns it.
+// fakePaste is a dpaste.com stand-in: POST /api/v2/ stores the form's
+// content, GET /ID.txt returns it.
 func fakePaste(t *testing.T) *httptest.Server {
 	var mu sync.Mutex
 	store := map[string]string{}
@@ -21,14 +22,17 @@ func fakePaste(t *testing.T) *httptest.Server {
 		mu.Lock()
 		defer mu.Unlock()
 		if r.Method == http.MethodPost {
-			b, _ := io.ReadAll(r.Body)
-			store["Ab12"] = string(b)
+			if r.URL.Path != "/api/v2/" || r.FormValue("expiry_days") != "365" {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			store["Ab12"] = r.FormValue("content")
 			w.WriteHeader(http.StatusCreated)
-			io.WriteString(w, srv.URL+"/Ab12")
+			io.WriteString(w, srv.URL+"/Ab12\n")
 			return
 		}
-		body, ok := store[strings.TrimPrefix(r.URL.Path, "/")]
-		if !ok {
+		body, ok := store[strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/"), ".txt")]
+		if !ok || !strings.HasSuffix(r.URL.Path, ".txt") {
 			http.NotFound(w, r)
 			return
 		}
@@ -46,15 +50,18 @@ func TestPasteRoundTrip(t *testing.T) {
 	}
 	code := encodeBuild(calc.Build{Job: 4252, BaseLv: 250, JobLv: 50, Stats: [6]int{120, 1, 1, 1, 1, 1}})
 	ctx := context.Background()
-	link, err := s.createPaste(ctx, code, "**Build** · Nv. 250/50")
-	if err != nil || link != ps.URL+"/Ab12" {
-		t.Fatalf("create: %q %v", link, err)
+	id, err := s.createPaste(ctx, code, "**Build** · Nv. 250/50")
+	if err != nil || id != "Ab12" {
+		t.Fatalf("create: %q %v", id, err)
 	}
-	if got, _, err := s.readPaste(ctx, link); err != nil || got != code {
-		t.Fatalf("read: %q %v", got, err)
+	// The ID, the paste's link and the simulator's short link all read it.
+	for _, l := range []string{"Ab12", ps.URL + "/Ab12", ps.URL + "/Ab12.txt", "https://site.example/ro/#p=Ab12"} {
+		if got, _, err := s.readPaste(ctx, l); err != nil || got != code {
+			t.Errorf("read %q: %q %v", l, got, err)
+		}
 	}
 	// Other hosts are never fetched.
-	for _, u := range []string{"https://evil.example/Ab12", ps.URL + "/../x", ps.URL + "/a/b", "", "file:///etc/passwd"} {
+	for _, u := range []string{"https://evil.example/Ab12", ps.URL + "/../x", ps.URL + "/a/b", "", "file:///etc/passwd", "#p=Ab12/../x"} {
 		if _, status, err := s.readPaste(ctx, u); err == nil || status != http.StatusBadRequest {
 			t.Errorf("%q: %d %v", u, status, err)
 		}

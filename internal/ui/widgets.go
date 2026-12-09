@@ -97,8 +97,8 @@ func (in *Input) Text() string { return in.Ed.Text() }
 // with the box focused.
 type NumInput struct {
 	Input
-	last int  // what the box shows or last sent
-	seen int  // the build's value at the previous frame
+	last int // what the box shows or last sent
+	seen int // the build's value at the previous frame
 	set  bool
 }
 
@@ -150,40 +150,41 @@ func (t *Tabs) Layout(gtx C, th *Theme, labels []string, active int) (D, int, bo
 			picked, ok = i, true
 		}
 	}
+	// Underlined tabs on a thin line: the one in use bold, in the title
+	// color, over a 2dp accent bar; the others muted, tinted under the
+	// mouse.
+	line := gtx.Dp(2)
 	m := op.Record(gtx.Ops)
-	d := Inset(3, 6, 0, 6).Layout(gtx, func(gtx C) D {
-		return layout.Flex{}.Layout(gtx, flexMap(len(labels), func(i int) layout.FlexChild {
-			return layout.Rigid(func(gtx C) D {
-				return Inset(0, 1, 0, 0).Layout(gtx, func(gtx C) D {
-					return t.btns[i].Layout(gtx, func(gtx C) D {
-						tx := T(th, labels[i])
-						if i == active {
-							tx = tx.Bold()
-						}
-						mm := op.Record(gtx.Ops)
-						td := Inset(1, 10, 2, 10).Layout(gtx, tx.W())
-						call := mm.Stop()
-						r := image.Rectangle{Max: td.Size}
-						if i == active {
-							FillRound(gtx, image.Rectangle{Max: image.Pt(r.Max.X, r.Max.Y+1)}, ColBody, 4, 4, 0, 0)
-						} else {
-							VGradient(gtx, r, rgb(0xeef1f6), rgb(0xc8d0de), 4, 4, 0, 0)
-						}
-						Border(gtx, image.Rectangle{Max: image.Pt(r.Max.X, r.Max.Y+gtx.Dp(4))}, ColBorder, 1, 4)
-						call.Add(gtx.Ops)
-						pointerCursor(gtx, r.Max)
-						return D{Size: r.Max}
-					})
-				})
+	d := layout.Flex{}.Layout(gtx, flexMap(len(labels), func(i int) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			cl := &t.btns[i]
+			return cl.Layout(gtx, func(gtx C) D {
+				on := i == active
+				tx := T(th, labels[i]).C(ColMuted)
+				if on {
+					tx = tx.Bold().C(ColTitleText)
+				}
+				mm := op.Record(gtx.Ops)
+				td := Inset(4, 8, 5, 8).Layout(gtx, tx.W())
+				call := mm.Stop()
+				r := image.Rectangle{Max: td.Size}
+				if cl.Hovered() && !on {
+					FillRound(gtx, r, ColSelect, 3, 3, 0, 0)
+				}
+				call.Add(gtx.Ops)
+				if on {
+					Fill(gtx, image.Rect(0, r.Max.Y-line, r.Max.X, r.Max.Y), ColSkillPart)
+				}
+				pointerCursor(gtx, r.Max)
+				return D{Size: r.Max}
 			})
-		})...)
-	})
-	call := m.Stop()
-	full := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, d.Size.Y)}
-	Fill(gtx, full, ColBodyAlt)
-	call.Add(gtx.Ops)
-	Fill(gtx, image.Rect(0, d.Size.Y-1, full.Max.X, d.Size.Y), ColBorder)
-	return D{Size: full.Max}, picked, ok
+		})
+	})...)
+	tabs := m.Stop()
+	w := gtx.Constraints.Max.X
+	Fill(gtx, image.Rect(0, d.Size.Y-1, w, d.Size.Y), ColSep)
+	tabs.Add(gtx.Ops)
+	return D{Size: image.Pt(w, d.Size.Y)}, picked, ok
 }
 
 func flexMap(n int, f func(i int) layout.FlexChild) []layout.FlexChild {
@@ -213,6 +214,23 @@ func Bar(gtx C, th *Theme, pct int, top, bottom color.NRGBA, caption string) D {
 	call.Add(gtx.Ops)
 	st.Pop()
 	return D{Size: r.Max}
+}
+
+// SlimBar is a quiet bar: label and value in text over a thin line filled
+// to pct in fill.
+func SlimBar(gtx C, th *Theme, pct int, fill color.NRGBA, label, value string) D {
+	return Col(2,
+		Row(4, B(th, label).Sz(SmallText).C(ColLabel).W(), T(th, value).Lines(1).W()),
+		func(gtx C) D {
+			w, h := gtx.Constraints.Max.X, gtx.Dp(4)
+			rad := h / 2
+			FillRound(gtx, image.Rect(0, 0, w, h), ColSep, rad, rad, rad, rad)
+			if fw := w * min(max(pct, 0), 100) / 100; fw > 0 {
+				FillRound(gtx, image.Rect(0, 0, fw, h), fill, rad, rad, rad, rad)
+			}
+			return D{Size: image.Pt(w, h)}
+		},
+	)(gtx)
 }
 
 // Bar colors: dark enough for the white captions.
@@ -255,6 +273,21 @@ func Col(gap unit.Dp, ws ...layout.Widget) layout.Widget {
 			kids = append(kids, layout.Rigid(w))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+	}
+}
+
+// cols lays ws in equal columns gap dp apart, as wide as there is room.
+func cols(gap unit.Dp, ws ...layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		var kids []layout.FlexChild
+		for i, w := range ws {
+			if i > 0 {
+				kids = append(kids, layout.Rigid(Gap(gap, 0)))
+			}
+			kids = append(kids, layout.Flexed(1, w))
+		}
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Flex{}.Layout(gtx, kids...)
 	}
 }
 

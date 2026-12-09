@@ -109,7 +109,7 @@ func TestStatPlus(t *testing.T) {
 	h := newHarness(t)
 	before := h.a.Build().Stats[0]
 	// FOR's "+" in the attributes card (single window).
-	h.click(304, 217) // under the Servidor row
+	h.click(304, 207) // under the name strip and the Servidor row
 	if got := h.a.Build().Stats[0]; got != before+1 {
 		t.Fatalf("FOR %d -> %d, want +1", before, got)
 	}
@@ -229,12 +229,12 @@ func TestSelectPick(t *testing.T) {
 	w.Open = false
 	h.frame()
 	// Informações Básicas ▸ the class name opens the grouped class list.
-	h.click(258, 41)
+	h.click(258, 68) // under the name strip
 	if h.a.Desk.popup == nil {
 		t.Fatal("the class list did not open")
 	}
 	job := h.a.Build().Job
-	h.click(258, 41+60)
+	h.click(258, 68+60)
 	if h.a.Desk.popup != nil {
 		t.Error("the class list stayed open after a pick")
 	}
@@ -247,7 +247,7 @@ func TestSelectPick(t *testing.T) {
 func TestStatTyped(t *testing.T) {
 	h := newHarness(t)
 	in := &h.a.status.stat[0]
-	h.click(226, 217) // FOR's box (single window, under the Servidor row)
+	h.click(226, 207) // FOR's box (single window, under the name strip and the Servidor row)
 	if !in.focused {
 		t.Fatal("FOR's box did not take the focus")
 	}

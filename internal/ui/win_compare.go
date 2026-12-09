@@ -349,7 +349,11 @@ func (a *App) compareCol(gtx C, res *view.CompareView, i int) D {
 
 // compareTable lists the stats of every column with each one's change
 // against the equipped column.
-func (a *App) compareTable(gtx C, res *view.CompareView) D {
+func (a *App) compareTable(gtx C, res *view.CompareView) D { return a.compareTableBest(gtx, res, -1) }
+
+// compareTableBest is compareTable with column best (-1 = none) marked as
+// the best found: tinted green down the table, its main change on a tag.
+func (a *App) compareTableBest(gtx C, res *view.CompareView, best int) D {
 	th := a.Th
 	if len(res.Rows) == 0 {
 		return T(th, a.T("Nada muda nos atributos.")).C(ColMuted).Layout(gtx)
@@ -366,19 +370,29 @@ func (a *App) compareTable(gtx C, res *view.CompareView) D {
 				return Inset(0, 4, 0, 2).Layout(gtx, t.W())
 			}
 			cell := func(gtx C, i int) D {
-				// Inset like the column card's text above it.
-				return Inset(0, 6, 0, 2).Layout(gtx, func(gtx C) D {
+				// Inset like the column card's text above it; the best
+				// column's clears its green line.
+				in := Inset(0, 6, 0, 2)
+				if i == best {
+					in = Inset(0, 6, 0, 6)
+				}
+				return in.Layout(gtx, func(gtx C) D {
 					v := T(th, r.Values[i])
 					if r.Main {
 						v = v.Bold()
 					}
+					hi := r.Main && i == best // its gain on a tag
 					parts := []layout.Widget{v.W()}
 					if r.Diffs[i] != "" {
 						c := ColUp
 						if r.Better[i] < 0 {
 							c = ColDown
 						}
-						parts = append(parts, B(th, r.Diffs[i]).Sz(SmallText).C(c).W())
+						if hi && r.Better[i] > 0 {
+							parts = append(parts, badge(th, r.Diffs[i], ColFillUp))
+						} else {
+							parts = append(parts, B(th, r.Diffs[i]).Sz(SmallText).C(c).W())
+						}
 					}
 					return Row(4, parts...)(gtx)
 				})
@@ -393,6 +407,21 @@ func (a *App) compareTable(gtx C, res *view.CompareView) D {
 				bg = rgb(0xf3f5f9)
 			}
 			Fill(gtx, image.Rectangle{Max: d.Size}, bg)
+			if best >= 0 && best < n {
+				// The column's place in compareGrid: the label, then n
+				// equal columns 4dp apart.
+				lw, gap := gtx.Dp(compareLabelW), gtx.Dp(4)
+				cw := (d.Size.X - lw - (n-1)*gap) / n
+				x0 := lw + best*(cw+gap) - gap/2
+				x1 := min(x0+cw+gap, d.Size.X)
+				line := gtx.Dp(2)
+				Fill(gtx, image.Rect(x0, 0, x1, d.Size.Y), ColUpBg)
+				Fill(gtx, image.Rect(x0, 0, x0+line, d.Size.Y), ColUp)
+				Fill(gtx, image.Rect(x1-line, 0, x1, d.Size.Y), ColUp)
+				if ri == len(res.Rows)-1 {
+					Fill(gtx, image.Rect(x0, d.Size.Y-line, x1, d.Size.Y), ColUp)
+				}
+			}
 			call.Add(gtx.Ops)
 			return d
 		})
@@ -400,6 +429,54 @@ func (a *App) compareTable(gtx C, res *view.CompareView) D {
 	d := Col(0, rows...)(gtx)
 	Border(gtx, image.Rectangle{Max: d.Size}, ColListBorder, 1, 0)
 	return d
+}
+
+// bestSummary is the green card over a search's columns: how many were
+// tried, the gain, the main row from now to the best, what changes and
+// the button that applies it (off: it cannot be applied now).
+func (a *App) bestSummary(tested int, gain string, rows []view.CompareRow, best int, changes []layout.Widget, cl *widget.Clickable, off bool) layout.Widget {
+	th := a.Th
+	return func(gtx C) D {
+		left := []layout.Widget{T(th, fmt.Sprintf(a.T("Melhor encontrado · %d testados"), tested)).C(ColUp).W()}
+		head := []layout.Widget{B(th, gain).Sz(22).C(ColUp).W()}
+		for _, r := range rows {
+			if r.Main && best < len(r.Values) {
+				head = append(head, T(th, r.Label+" "+r.Values[0]+" →").W(), B(th, r.Values[best]).W())
+				break
+			}
+		}
+		left = append(left, Row(8, head...))
+		apply := fillButton(a.T("Aplicar o melhor"), ColFillUp)
+		apply.Disabled = off
+		return Box{Bg: ColUpBg, Line: ColUp, Radius: 4, Pad: Inset(6, 12, 6, 12)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(Col(1, left...)),
+				layout.Rigid(Gap(18, 0)),
+				layout.Flexed(1, Row(12, changes...)),
+				layout.Rigid(func(gtx C) D { return apply.Layout(gtx, th, cl) }),
+			)
+		})
+	}
+}
+
+// bestCard is a column card's frame and title: green with a MELHOR tag
+// for the best found.
+func (a *App) bestCard(gtx C, title string, isBest, now bool, rows []layout.Widget) D {
+	th := a.Th
+	head := B(th, title).Wrapping().W()
+	bg, line := ColPanel, ColListBorder
+	switch {
+	case isBest:
+		head = Row(6, badge(th, a.T("MELHOR"), ColFillUp), head)
+		bg, line = ColUpBg, ColUp
+	case now:
+		bg = rgb(0xf6f8fc)
+	}
+	return Box{Bg: bg, Line: line, Pad: Inset(4, 5, 4, 5)}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return Col(3, append([]layout.Widget{head}, rows...)...)(gtx)
+	})
 }
 
 // compareLabelW is the stat label column; the column cards leave it empty

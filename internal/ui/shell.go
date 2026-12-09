@@ -23,7 +23,6 @@ import (
 // Nothing scrolls but the three columns, each inside itself.
 
 type shellState struct {
-	undo   [2]widget.Clickable
 	btns   []widget.Clickable
 	cur    *Window
 	left   ScrollList
@@ -117,14 +116,23 @@ func (a *App) shellLayout(gtx C) D {
 
 	size := gtx.Constraints.Max
 	full := image.Rectangle{Max: size} // the whole screen, no border
-	footH := gtx.Dp(36)
+	footH := gtx.Dp(44)
 	Fill(gtx, full, ColBody)
 
 	// Footer: the build commands.
 	fr := image.Rect(full.Min.X, full.Max.Y-footH, full.Max.X, full.Max.Y)
-	Fill(gtx, fr, ColBodyAlt)
-	Fill(gtx, image.Rect(fr.Min.X, fr.Min.Y, fr.Max.X, fr.Min.Y+1), ColSep)
-	a.at(gtx, fr.Min.Add(image.Pt(gtx.Dp(10), gtx.Dp(7))), image.Pt(fr.Dx()-gtx.Dp(20), footH), a.shellFooter)
+	Fill(gtx, fr, ColPanel)
+	Fill(gtx, image.Rect(fr.Min.X, fr.Min.Y, fr.Max.X, fr.Min.Y+1), ColListBorder)
+	a.at(gtx, fr.Min.Add(image.Pt(gtx.Dp(10), 1)), image.Pt(fr.Dx()-gtx.Dp(20), footH-1), func(gtx C) D {
+		// Centered in the bar.
+		m := op.Record(gtx.Ops)
+		d := a.shellFooter(gtx)
+		call := m.Stop()
+		off := op.Offset(image.Pt(0, (gtx.Constraints.Max.Y-d.Size.Y)/2)).Push(gtx.Ops)
+		call.Add(gtx.Ops)
+		off.Pop()
+		return D{Size: gtx.Constraints.Max}
+	})
 
 	// Tabs and the panel they open into.
 	body := image.Rect(full.Min.X, full.Min.Y, full.Max.X, fr.Min.Y)
@@ -146,6 +154,9 @@ func (a *App) shellLayout(gtx C) D {
 		leftW, resW = gtx.Dp(330), gtx.Dp(300)
 	}
 	h := in.Dy()
+	// Under the name strip's right end: the history list, opened by Alt+V
+	// before the mouse has shown where its button is.
+	a.hlist.near = image.Pt(in.Min.X+leftW, in.Min.Y+gtx.Dp(40))
 	a.at(gtx, in.Min, image.Pt(leftW, h), func(gtx C) D { return a.shellColumn(gtx, &s.left, a.shellLeft) })
 	midX := in.Min.X + leftW + gap
 	midW := in.Max.X - resW - gap - midX
@@ -293,37 +304,30 @@ func (a *App) shellMiddle(gtx C) D {
 	return D{Size: image.Pt(gtx.Constraints.Max.X, h)}
 }
 
+// shellFooter: the donation button, and Salvar, big. Undo and redo, Novo,
+// Compartilhar and Importar sit over the character (nameStrip, nameRow),
+// with whether the build is saved; Builds is a tab.
 func (a *App) shellFooter(gtx C) D {
 	th, s := a.Th, &a.shell
-	labels := []string{"Salvar", "Builds", "Novo", "Compartilhar", "Importar replay"}
 	if s.kofi.Clicked(gtx) {
 		a.openLink(gtx, kofiURL)
 	}
-	info := func(gtx C) D {
-		t := a.T("Build não salvo")
-		if a.savedID != "" {
-			t = a.T("Build salvo")
-		}
-		return T(th, t).C(ColLabel).W()(gtx)
+	save := func(gtx C) D {
+		b := fillButton(a.T("Salvar (Ctrl+S)"), ColFillSave)
+		b.Big = true
+		return b.Layout(gtx, th, &s.cmds[0])
 	}
 	kofi := func(gtx C) D {
-		k := Button{Label: a.T("Apoie o projeto"), Bold: true, Tint: plain(0xff5e5b), Ink: plain(0xffffff)}
+		k := Button{Label: a.T("Apoie o projeto"), Big: true, Tint: plain(0xff5e5b), Ink: plain(0xffffff)}
 		if dark {
 			k.Tint = plain(0xc8413f)
 		}
 		return k.Layout(gtx, th, &s.kofi)
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(Row(14, info, kofi)),
+		layout.Rigid(kofi),
 		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-		layout.Rigid(func(gtx C) D {
-			bs := []layout.Widget{func(gtx C) D { return a.undoButtons(gtx, &s.undo) }}
-			for i, l := range labels {
-				i, l := i, l
-				bs = append(bs, func(gtx C) D { return Button{Label: a.T(l)}.Layout(gtx, th, &s.cmds[i]) })
-			}
-			return Row(6, bs...)(gtx)
-		}),
+		layout.Rigid(save),
 	)
 }
 

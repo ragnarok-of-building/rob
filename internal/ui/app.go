@@ -53,9 +53,9 @@ type App struct {
 	OpenURL func(url string) bool
 	// Version is the published build's version, shown on the Sobre tab.
 	Version string
-	// NoPaste: the paste service cannot be reached from here (in the
-	// browser paste.rs refuses pages: it sends no CORS headers).
-	NoPaste bool
+	// PasteURL makes the short link that opens the build in a paste (its
+	// ID) in this program; nil: the paste's own link is shared.
+	PasteURL func(id string) string
 
 	mu         sync.Mutex
 	jobs       []func()       // run by the next frame (see later)
@@ -64,14 +64,20 @@ type App struct {
 	view       view.BuildView // its windows
 	ready      bool
 	rev        int
+	bRev       int // the rev b was computed at (b is normalized for it)
 	hist       history
+	base       baseline    // the build last opened or saved (savestate.go)
+	unsaved    atomic.Bool // closing now leaves changes out of the saved builds
+	// The saved build's name, by its ID (window goroutine only).
+	nameID, name string
 
 	chat        []chatLine
 	needSave    bool
 	saveDue     time.Time // when to write the pending state; zero = nothing pending
 	modal       *Modal
 	savedID     string // the saved build being edited ("" = not saved)
-	pendingCopy string // a paste link to copy on the next frame
+	pendingCopy string // a share link made in the background, to copy
+	pendingMsg  string // and what to say then
 
 	// Windows.
 	wMenu, wBasic, wStatus, wEquip, wSkills, wBonus, wDamage, wBuffs, wOptimize *Window
@@ -81,6 +87,7 @@ type App struct {
 
 	menu   menuState
 	basic  basicState
+	hlist  historyState
 	status statusState
 	equip  equipState
 	char   charState
@@ -164,13 +171,14 @@ func NewApp(v *view.Views, th *Theme, st store.Store) *App {
 		a.wSlot.Open = false
 	}
 	a.SetBuild(b)
+	a.markBase()
 	return a
 }
 
 func (a *App) makeWindows() {
 	d := a.Desk
 	a.wMenu = d.Add(&Window{ID: "win-menu", Title: "Menu", Col: 0, Open: true, NoShowAll: true})
-	a.wBasic = d.Add(&Window{ID: "win-basic", Title: "Informações Básicas", Hotkey: "V", Col: 0, Open: true})
+	a.wBasic = d.Add(&Window{ID: "win-basic", Title: "Informações Básicas", Hotkey: "I", Col: 0, Open: true})
 	a.wStatus = d.Add(&Window{ID: "win-status", Title: "Atributos", Hotkey: "A", Col: 0, Open: true})
 	a.wEquip = d.Add(&Window{ID: "win-equip", Title: "Equipamentos", Hotkey: "Q", Col: 1, Open: true})
 	a.wSlot = d.Add(&Window{ID: "win-slot", Title: "Equipamento", Col: 1, NoShowAll: true})
@@ -267,7 +275,7 @@ func (a *App) SetBuild(b calc.Build) {
 		v := a.V.Build(b, lang)
 		a.mu.Lock()
 		if rev == a.rev {
-			a.view, a.b, a.ready = v, v.Build.Clone(), true
+			a.view, a.b, a.ready, a.bRev = v, v.Build.Clone(), true, rev
 			a.ecmp.dirty = true // the comparison sits on the build
 			for _, n := range v.Notes {
 				a.chat = append(a.chat, chatLine{S: n})
@@ -370,6 +378,7 @@ func (a *App) Frame(gtx C) D {
 	}
 	a.Desk.Hotkeys(gtx)
 	a.shortcuts(gtx)
+	a.buildState() // keeps Unsaved current for the page, whatever is open
 	a.updateTitles()
 	if ready {
 		a.refreshCompare()
@@ -423,6 +432,15 @@ func (a *App) shortcuts(gtx C) {
 		switch e.Name {
 		case "S":
 			a.saveBuild(false)
+		}
+	}
+	for {
+		ev, ok := gtx.Event(key.Filter{Name: "V", Required: key.ModAlt})
+		if !ok {
+			break
+		}
+		if e, ok := ev.(key.Event); ok && e.State == key.Press {
+			a.toggleHistory()
 		}
 	}
 	// A text field with the focus keeps these for its own text.

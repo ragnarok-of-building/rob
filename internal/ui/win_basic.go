@@ -106,7 +106,7 @@ func (a *App) menuBody(gtx C) D {
 		}),
 		Gap(0, 4),
 		label("Build"),
-		func(gtx C) D { return a.undoButtons(gtx, &m.undo) },
+		func(gtx C) D { return a.undoButtons(gtx, &m.undo, false) },
 		Gap(0, 3),
 		grid(len(cmdLabels), func(i int) layout.Widget {
 			return func(gtx C) D {
@@ -282,6 +282,41 @@ type basicState struct {
 	list     widget.List
 	// Base and class levels, typed in.
 	base, joblv NumInput
+	save        widget.Clickable    // the name strip's Salvar
+	undo        [2]widget.Clickable // and its undo and redo
+	cmds        [3]widget.Clickable // Novo, Compartilhar, Importar replay
+}
+
+// nameStrip is the build's name and whether it is saved, over the
+// character: the state's color, undo and redo, and Salvar while there is
+// something to save.
+func (a *App) nameStrip(gtx C) D {
+	th, s := a.Th, &a.basic
+	if s.save.Clicked(gtx) {
+		a.saveCurrent()
+	}
+	st, _ := a.buildState()
+	ink, bg := stateColor(st)
+	name := a.savedName()
+	if name == "" {
+		name = a.T("Sem nome")
+	}
+	ws := []layout.FlexChild{
+		layout.Rigid(dot(ink, 8)),
+		layout.Rigid(Gap(6, 0)),
+		layout.Flexed(1, Row(4, B(th, name).C(ink).Lines(1).W(), T(th, "· "+a.stateText(st)).C(ink).Lines(1).W())),
+		layout.Rigid(func(gtx C) D { return a.undoButtons(gtx, &s.undo, false) }),
+		layout.Rigid(Gap(4, 0)),
+		layout.Rigid(a.historyButton),
+	}
+	if st != stateSaved {
+		ws = append(ws, layout.Rigid(Gap(6, 0)))
+		ws = append(ws, layout.Rigid(func(gtx C) D { return fillButton(a.T("Salvar"), ColFillSave).Layout(gtx, th, &s.save) }))
+	}
+	return Box{Bg: bg, Line: ink, Radius: 3, Pad: Inset(3, 8, 3, 6)}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, ws...)
+	})
 }
 
 func (a *App) basicBody(gtx C) D {
@@ -316,6 +351,28 @@ func (a *App) basicBody(gtx C) D {
 	if tag := a.phaseTag(b); tag != nil { // PRÉVIA 260/55 after the class
 		nameRow = Row(8, nameBtn, tag)
 	}
+	// The build's commands at the class's right (menuCommand's 2, 3, 4).
+	labels := []string{"Novo", "Compartilhar", "Importar"}
+	var btns []layout.Widget
+	for i, l := range labels {
+		if s.cmds[i].Clicked(gtx) {
+			a.menuCommand(i + 2)
+		}
+		btns = append(btns, func(gtx C) D {
+			d := Button{Label: a.T(l)}.Layout(gtx, th, &s.cmds[i])
+			if i == 2 && s.cmds[i].Hovered() {
+				a.Desk.ShowTip(func(gtx C) D { return TipBox(gtx, T(th, a.T("Importar replay")).W()) })
+			}
+			return d
+		})
+	}
+	classRow := nameRow
+	nameRow = func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, classRow),
+			layout.Rigid(Row(4, btns...)),
+		)
+	}
 	pct := func(x, m int) int {
 		if m <= 0 {
 			return 100
@@ -323,7 +380,7 @@ func (a *App) basicBody(gtx C) D {
 		return x * 100 / m
 	}
 	r := v.R
-	kids := []layout.Widget{nameRow}
+	kids := []layout.Widget{a.nameStrip, nameRow}
 	if w := a.phaseRow(v); w != nil {
 		kids = append(kids, w)
 	}
@@ -351,20 +408,23 @@ func (a *App) basicBody(gtx C) D {
 				},
 			)(gtx)
 		},
-		func(gtx C) D { return Bar(gtx, th, 100, BarHP[0], BarHP[1], fmt.Sprintf("HP %d / %d", r.HP, r.HP)) },
-		func(gtx C) D { return Bar(gtx, th, 100, BarSP[0], BarSP[1], fmt.Sprintf("SP %d / %d", r.SP, r.SP)) },
 	)
-	if v.Job != nil && v.Job.Fourth {
-		kids = append(kids, func(gtx C) D { return Bar(gtx, th, 100, BarAP[0], BarAP[1], fmt.Sprintf("AP %d", r.AP)) })
+	// The pools and the levels as thin bars, side by side: they say the
+	// numbers without standing out.
+	slim := func(p int, c color.NRGBA, label, value string) layout.Widget {
+		return func(gtx C) D { return SlimBar(gtx, th, p, c, label, value) }
 	}
-	kids = append(kids,
-		func(gtx C) D {
-			return Bar(gtx, th, pct(b.BaseLv, r.MaxBaseLv), BarEXP[0], BarEXP[1], fmt.Sprintf("%s %d/%d", a.T("Base"), b.BaseLv, r.MaxBaseLv))
-		},
-		func(gtx C) D {
-			return Bar(gtx, th, pct(b.JobLv, r.MaxJobLv), BarEXP[0], BarEXP[1], fmt.Sprintf("%s %d/%d", a.T("Classe"), b.JobLv, r.MaxJobLv))
-		},
-	)
+	pools := []layout.Widget{
+		slim(100, BarHP[0], "HP", view.FmtInt(int64(r.HP))),
+		slim(100, BarSP[0], "SP", view.FmtInt(int64(r.SP))),
+	}
+	if v.Job != nil && v.Job.Fourth {
+		pools = append(pools, slim(100, BarAP[0], "AP", view.FmtInt(int64(r.AP))))
+	}
+	kids = append(kids, Gap(0, 2), cols(14, pools...), cols(14,
+		slim(pct(b.BaseLv, r.MaxBaseLv), BarEXP[0], a.T("Base"), fmt.Sprintf("%d / %d", b.BaseLv, r.MaxBaseLv)),
+		slim(pct(b.JobLv, r.MaxJobLv), BarEXP[0], a.T("Classe"), fmt.Sprintf("%d / %d", b.JobLv, r.MaxJobLv)),
+	))
 	return Col(3, kids...)(gtx)
 }
 
@@ -565,21 +625,9 @@ func (a *App) statusBody(gtx C) D {
 	if ci.VarLeft > 0.05 {
 		castVal = fmt.Sprintf("−%.0f%%", 100-ci.VarLeft)
 	}
-	points := func(label string, n int) layout.Widget {
-		return func(gtx C) D {
-			c := ColText
-			if n < 0 {
-				c = ColDown
-			}
-			return Row(4, T(th, a.T(label)).W(), B(th, fmt.Sprint(n)).C(c).W(), T(th, a.T("Shift+clique: ±10 · ou digite")).Sz(SmallText).C(ColMuted).W())(gtx)
-		}
-	}
 	kids := []layout.Widget{
 		RowTop(28,
-			Col(8,
-				statTable(r.Stats, statNames, &s.plus, &s.minus, &s.stat, 1, maxStat, func(b *calc.Build, i, v int) { b.Stats[i] = v }, true, &s.statTip, false),
-				a.statsPrompt(r.Points),
-			),
+			statTable(r.Stats, statNames, &s.plus, &s.minus, &s.stat, 1, maxStat, func(b *calc.Build, i, v int) { b.Stats[i] = v }, true, &s.statTip, false),
 			Col(2, derived([][2]string{
 				{"ATQ", fmt.Sprintf("%d + %d", r.StatusATK, r.EquipATK)},
 				{"ATQM", fmt.Sprintf("%d + %d", r.MATKMin, r.EquipMATK)},
@@ -594,8 +642,7 @@ func (a *App) statusBody(gtx C) D {
 				tipped(&s.tolTip, "Tolerâncias", a.T("ver"), "Tolerâncias a status", view.ToleranceLines(r, a.Lang)),
 			),
 		),
-		Sep,
-		points("Pontos de atributo:", r.Points),
+		a.pointsStrip(r.Points, "%d pontos de atributo sobrando", "Otimizar atributos", &a.stats.open, a.showStats),
 	}
 	if v.Job != nil && v.Job.Fourth {
 		kids = append(kids, Sep)
@@ -610,14 +657,7 @@ func (a *App) statusBody(gtx C) D {
 					{"MRES", fmt.Sprint(r.MRES)}, {"H.PLUS", fmt.Sprint(r.HPLUS)}, {"C.RATE", fmt.Sprint(r.CRATE)},
 				}),
 			),
-			Sep,
-			points("Pontos de traço:", r.TraitPoints),
-			func(gtx C) D {
-				if a.traits.open.Clicked(gtx) {
-					a.showTraits()
-				}
-				return Button{Label: a.T("Comparar talentos")}.Layout(gtx, th, &a.traits.open)
-			},
+			a.pointsStrip(r.TraitPoints, "%d pontos de traço sobrando", "Otimizar talentos", &a.traits.open, a.showTraits),
 		)
 	}
 	pools := fmt.Sprintf("HP %d %s %d", r.HP, a.T("· SP"), r.SP)

@@ -84,14 +84,10 @@ func (a *App) skillsBody(gtx C) D {
 	tab := s.tree.Tabs[s.tab]
 	return Col(0,
 		func(gtx C) D {
-			gtx.Constraints.Max.X += gtx.Dp(16)
-			st := op.Offset(image.Pt(-gtx.Dp(8), -gtx.Dp(6))).Push(gtx.Ops)
 			d, i, ok := s.tabs.Layout(gtx, th, labels, s.tab)
-			st.Pop()
 			if ok {
 				s.tab = i
 			}
-			d.Size.Y -= gtx.Dp(6)
 			return d
 		},
 		Gap(0, 6),
