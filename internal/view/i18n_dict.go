@@ -415,7 +415,10 @@ var dict = map[string][2]string{
 	"Poção do Despertar (+15%)":      {"Awakening Potion (+15%)", "Poción del Despertar (+15%)"},
 	"Poção da Fúria Selvagem (+20%)": {"Berserk Potion (+20%)", "Poción de Furia Salvaje (+20%)"},
 	"Dano físico %":                  {"Physical damage %", "Daño físico %"}, "Dano mágico %": {"Magic damage %", "Daño mágico %"},
-	"Nv. %s": {"Lv. %s", "Nv. %s"},
+	"Pós-conjuração −%": {"After-cast delay −%", "Poslanzamiento −%"}, "Vel. de ataque %": {"Attack speed %", "Vel. de ataque %"}, "ASPD +": {"ASPD +", "ASPD +"},
+	"Conj. variável −%": {"Variable cast −%", "Lanzamiento variable −%"}, "Conj. fixa −%": {"Fixed cast −%", "Lanzamiento fijo −%"}, "Conj. fixa −ms": {"Fixed cast −ms", "Lanzamiento fijo −ms"},
+	"Ritmo Contagiante": {"Swing Dance", "Ritmo Contagioso"},
+	"Nv. %s":            {"Lv. %s", "Nv. %s"},
 	"Valores do bROWiki e do latam-ro-calc. Os buffs entram nos atributos, no status e no dano; tempo de conjuração, velocidade de movimento e regeneração ficam de fora.": {
 		"Values from bROWiki and latam-ro-calc. Buffs count in stats, status and damage; cast time, movement speed and regeneration are left out.",
 		"Valores de bROWiki y latam-ro-calc. Los buffs cuentan en atributos, estado y daño; tiempo de lanzamiento, velocidad de movimiento y regeneración quedan fuera."},

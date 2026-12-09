@@ -256,6 +256,10 @@ var Buffs = []BuffDef{
 	{Key: "dancewithwug", Skill: "WM_DANCE_WITH_WUG", Label: "Dança com Lobos", Group: "Músicos", Excl: "artist_chorus", Choices: levels(5), Script: perLevel(func(v int) string {
 		return fmt.Sprintf("bonus bLongAtkRate,%d; bonus bAspdRate,%d;", v, 5*v)
 	})},
+	// Ritmo Contagiante: Vel. de ataque +5% and conjuração fixa −6% per
+	// level (the client's description; latam-ro-calc has +4% a level).
+	{Key: "swingdance", Skill: "WA_SWING_DANCE", Label: "Ritmo Contagiante", Group: "Músicos", Excl: "wanderer_dance", Choices: levels(5),
+		Script: perLevel(func(v int) string { return fmt.Sprintf("bonus bAspdRate,%d; bonus bFixedCastrate,%d;", 5*v, -6*v) })},
 	{Key: "infinitehumming", Skill: "WM_UNLIMITED_HUMMING_VOICE", Label: "Murmúrio Perene", Group: "Músicos", Excl: "artist_chorus", Choices: withMastery(5),
 		Script: mastery(func(lv, m int) string { return fmt.Sprintf("bonus2 bMagicAtkEle,Ele_All,%d;", 4*lv+m/2) })},
 	// Interlúdio: RES; solo and with Participação Especial (dueto) differ.
@@ -332,6 +336,13 @@ var Buffs = []BuffDef{
 	{Key: "x_smatk", Label: "S.ATQM", Group: "Outros", Max: 999, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bSMatk,%d;", v) }},
 	{Key: "x_physrate", Label: "Dano físico %", Group: "Outros", Max: 999, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bAtkRate,%d;", v) }},
 	{Key: "x_magicrate", Label: "Dano mágico %", Group: "Outros", Max: 999, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bMatkRate,%d;", v) }},
+	// Times: what the build takes off (typed as a positive number).
+	{Key: "x_after", Label: "Pós-conjuração −%", Group: "Outros", Max: 100, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bDelayrate,%d;", -v) }},
+	{Key: "x_aspdrate", Label: "Vel. de ataque %", Group: "Outros", Max: 999, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bAspdRate,%d;", v) }},
+	{Key: "x_aspd", Label: "ASPD +", Group: "Outros", Max: 99, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bAspd,%d;", v) }},
+	{Key: "x_varcast", Label: "Conj. variável −%", Group: "Outros", Max: 100, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bVariableCastrate,%d;", -v) }},
+	{Key: "x_fixcast", Label: "Conj. fixa −%", Group: "Outros", Max: 100, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bFixedCastrate,%d;", -v) }},
+	{Key: "x_fixcastms", Label: "Conj. fixa −ms", Group: "Outros", Max: 9999, Script: func(v int, _ [6]int) string { return fmt.Sprintf("bonus bFixedCast,%d;", -v) }},
 }
 
 func foods(stick, dish string) [][2]string {
