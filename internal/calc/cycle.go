@@ -1,17 +1,20 @@
 package calc
 
 // A skill cycle: a fixed sequence of attacks (Build.Cycle) used over and
-// over. Each step starts when the after-cast delay of the step before and
-// its own skill's cooldown have both passed: the after-cast delay holds
-// every skill, a cooldown only its own. It casts (variable + fixed), lands,
-// and the next step waits the longest of its after-cast delay and the
-// attack motion of the build's ASPD.
+// over. Each step starts when the step before has released the next action
+// and its own skill's cooldown has passed: the after-cast delay holds every
+// skill, a cooldown only its own. It casts (variable + fixed) and lands; the
+// next action waits for its after-cast delay, from the cast's end, and for
+// the attack motion of the build's ASPD, from the step's start (the motion
+// runs during the cast), as latam-ro-calc's rotation schedule does.
 
 // CycleStepTime is one step of the cycle on the clock.
 type CycleStepTime struct {
-	WaitMs  int // waiting for the skill's own cooldown
-	CastMs  int // variable + fixed cast
-	DelayMs int // the longest of the after-cast delay and the attack motion
+	WaitMs int // waiting for the skill's own cooldown
+	CastMs int // variable + fixed cast
+	// DelayMs: from the cast's end to the next action, the after-cast
+	// delay or what is left of the attack motion, the longer.
+	DelayMs int
 }
 
 // Ms is the time the step takes.
@@ -81,9 +84,12 @@ func newCycleRun(ts []Timing, keys []int) *cycleRun {
 func (c *cycleRun) step(i int) (CycleStepTime, int) {
 	t := c.ts[i]
 	start := max(c.ready, c.cd[c.keys[i]])
-	st := CycleStepTime{WaitMs: start - c.ready, CastMs: t.CastMs + t.FixedMs, DelayMs: max(t.AfterMs, t.MotionMs)}
+	st := CycleStepTime{WaitMs: start - c.ready, CastMs: t.CastMs + t.FixedMs}
 	landed := start + st.CastMs
-	c.ready = landed + st.DelayMs
+	// The after-cast delay runs from the cast's end; the motion is a floor
+	// from this step's start to the next, so it runs during the cast.
+	c.ready = max(landed+t.AfterMs, start+t.motionFloor())
+	st.DelayMs = c.ready - landed
 	c.cd[c.keys[i]] = landed + t.CooldownMs
 	return st, landed
 }

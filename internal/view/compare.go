@@ -219,9 +219,11 @@ func (s *Server) compareRows(builds []calc.Build, l string) []CompareRow {
 		return nil
 	}
 	m := s.opt.Catalog.Monster(builds[0].Target)
+	cycle := m != nil && s.cycleGoal(builds[0], GoalDamage)
 	type colStats struct {
 		vals     []float64
 		expected float64
+		dps      float64 // with a cycle: the cycle's damage per second
 	}
 	var labels []string
 	var stats []colStats
@@ -255,7 +257,11 @@ func (s *Server) compareRows(builds []calc.Build, l string) []CompareRow {
 			add(n, float64(r.Traits[i].Base+r.Traits[i].Bonus))
 		}
 		if m != nil {
-			cs.expected = s.damageView(nb, r, l).Dmg.Expected
+			if cycle {
+				cs.expected, cs.dps = s.attackDamage(nb, r)
+			} else {
+				cs.expected = s.damageView(nb, r, l).Dmg.Expected
+			}
 		}
 		stats = append(stats, cs)
 	}
@@ -263,14 +269,15 @@ func (s *Server) compareRows(builds []calc.Build, l string) []CompareRow {
 		return nil
 	}
 	var out []CompareRow
-	if m != nil {
-		row := CompareRow{Label: tr(l, "Dano esperado"), Main: true}
-		e0 := stats[0].expected
+	damageRow := func(label string, main bool, get func(cs colStats) float64) CompareRow {
+		row := CompareRow{Label: tr(l, label), Main: main}
+		e0 := get(stats[0])
 		for i, cs := range stats {
-			row.Values = append(row.Values, fmtInt(int64(cs.expected+0.5)))
+			x := get(cs)
+			row.Values = append(row.Values, fmtInt(int64(x+0.5)))
 			d, better := "", 0
 			if i > 0 && e0 > 0 {
-				ratio := cs.expected / e0
+				ratio := x / e0
 				switch {
 				case ratio > 1.0005:
 					d, better = pctChange(ratio, l), 1
@@ -281,7 +288,17 @@ func (s *Server) compareRows(builds []calc.Build, l string) []CompareRow {
 			row.Diffs = append(row.Diffs, d)
 			row.Better = append(row.Better, better)
 		}
-		out = append(out, row)
+		return row
+	}
+	switch {
+	case m != nil && cycle:
+		// The cycle's damage per second leads: it weighs what makes a lap
+		// faster (ASPD, casts, delays) with what makes it hit harder.
+		out = append(out,
+			damageRow("Dano por segundo do ciclo", true, func(cs colStats) float64 { return cs.dps }),
+			damageRow("Dano por volta do ciclo", false, func(cs colStats) float64 { return cs.expected }))
+	case m != nil:
+		out = append(out, damageRow("Dano esperado", true, func(cs colStats) float64 { return cs.expected }))
 	}
 	for k, label := range labels {
 		same := true

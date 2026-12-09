@@ -117,12 +117,15 @@ func (s *Server) swapCompare(b, nb calc.Build, cur string, l string) swapView {
 	r0, r1 := calc.Compute(b, c), calc.Compute(nb, c)
 	v := swapView{Current: cur}
 	if m := c.Monster(b.Target); m != nil {
-		e0 := s.damageView(b, r0, l).Dmg.Expected
-		e1 := s.damageView(nb, r1, l).Dmg.Expected
+		e0, e1 := s.damageScore(b, r0), s.damageScore(nb, r1)
+		label := "Dano esperado"
+		if s.cycleGoal(b, GoalDamage) {
+			label = "Dano por segundo do ciclo"
+		}
 		v.Target = m.NameIn(l)
 		if e0 > 0 {
 			ratio := e1 / e0
-			ln := statLine{Label: tr(l, "Dano esperado"), Old: fmtInt(int64(e0 + 0.5)), New: fmtInt(int64(e1 + 0.5)),
+			ln := statLine{Label: tr(l, label), Old: fmtInt(int64(e0 + 0.5)), New: fmtInt(int64(e1 + 0.5)),
 				Diff: pctChange(ratio, l), Better: ratio > 1.0005, Same: ratio > 0.9995 && ratio < 1.0005}
 			if ln.Same {
 				ln.Diff = "="
@@ -186,7 +189,7 @@ func (s *Server) pickGains(b calc.Build, slot string, items []itemView, card int
 	if c.Monster(b.Target) == nil {
 		return nil
 	}
-	base := s.damageView(b, calc.Compute(b, c), l).Dmg.Expected
+	base := s.damageScore(b, calc.Compute(b, c))
 	if base <= 0 {
 		return nil
 	}
@@ -201,7 +204,7 @@ func (s *Server) pickGains(b calc.Build, slot string, items []itemView, card int
 			for id := range ch {
 				yield()
 				nb := s.swapItem(b, slot, id, card)
-				e := s.damageView(nb, calc.Compute(nb, c), l).Dmg.Expected
+				e := s.damageScore(nb, calc.Compute(nb, c))
 				ratio := e / base
 				ln := statLine{Diff: pctChange(ratio, l), Better: ratio > 1.0005, Same: ratio > 0.9995 && ratio < 1.0005}
 				if ln.Same {

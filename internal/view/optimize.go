@@ -165,12 +165,12 @@ func (s *Server) optCards() []*gamedata.Item {
 	return s.optCardList
 }
 
-// optExpected is the objective: expected damage per use of the attack. The
-// build must already be normalized (Normalize is not safe to run in parallel
-// on builds sharing maps).
+// optExpected is the damage objective (damageScore): the cycle's damage per
+// second when the build has one, else the expected damage per use of the
+// attack. The build must already be normalized (Normalize is not safe to run
+// in parallel on builds sharing maps).
 func (s *Server) optExpected(b calc.Build) float64 {
-	r := calc.Compute(b, s.opt.Catalog)
-	return s.damageView(b, r, "pt").Dmg.Expected
+	return s.damageScore(b, calc.Compute(b, s.opt.Catalog))
 }
 
 func (s *Server) optimize(ctx context.Context, b calc.Build, enchants bool, l string) optResult {
@@ -537,10 +537,10 @@ feed:
 
 // cycleGoal: goal measures the damage of a lap of b's cycle (optScore).
 func (s *Server) cycleGoal(b calc.Build, goal string) bool {
-	if goal != GoalDamage && goal != "" {
+	if goal != GoalDamage && goal != GoalDPS && goal != "" {
 		return false
 	}
-	_, ok := s.cycleDamage(b)
+	_, _, ok := s.cycleDamage(b, calc.Compute(b, s.opt.Catalog))
 	return ok
 }
 

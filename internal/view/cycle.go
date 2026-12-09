@@ -122,23 +122,26 @@ func (s *Server) cycleView(b calc.Build, r calc.Result, d damageView, l string) 
 	return cv
 }
 
-// cycleDamage is the optimizer's damage objective when b has a cycle: the
-// expected damage of a lap, each attack computed as the damage table
-// computes it (at its learned level, the chosen one with its own settings).
-// Attacks the build no longer has are left out, as the Ciclo tab does; ok is
-// false when b has no cycle or none of its attacks does damage. The build
-// must already be normalized.
-func (s *Server) cycleDamage(b calc.Build) (dmg float64, ok bool) {
+// cycleDamage is the damage of a lap of b's cycle against its target, each
+// attack computed as the damage table computes it (at its learned level, the
+// chosen one with its own settings), and how long the lap takes. Attacks the
+// build no longer has are left out, as the Ciclo tab does; ok is false when
+// b has no cycle or none of its attacks does damage. r is b computed.
+func (s *Server) cycleDamage(b calc.Build, r calc.Result) (dmg, lapMs float64, ok bool) {
 	c := s.opt.Catalog
 	if len(b.Cycle) == 0 || c.Monster(b.Target) == nil {
-		return 0, false
+		return 0, 0, false
 	}
-	r := calc.Compute(b, c)
-	per := map[int]float64{}
+	type attack struct {
+		e float64
+		t calc.Timing
+	}
+	per := map[int]*attack{}
+	var ts []calc.Timing
+	var keys []int
 	for _, id := range b.Cycle {
-		e, seen := per[id]
+		at, seen := per[id]
 		if !seen {
-			e = -1
 			if s.tableAttack(b, id) {
 				nb := b
 				nb.Atk = calc.AttackChoice{Skill: id, Level: b.Skills[id], Element: b.Atk.Element, States: b.Atk.States}
@@ -146,16 +149,35 @@ func (s *Server) cycleDamage(b calc.Build) (dmg float64, ok bool) {
 					nb.Atk = b.Atk
 				}
 				if d := s.damageView(nb, r, "pt"); d.Dmg.Avg > 0 || id == 0 {
-					e = d.Dmg.Expected
+					at = &attack{e: d.Dmg.Expected, t: calc.AttackTiming(r, c, id, nb.Atk.Level)}
 				}
 			}
-			per[id] = e
+			per[id] = at
 		}
-		if e >= 0 {
-			dmg, ok = dmg+e, true
+		if at != nil {
+			dmg, ok = dmg+at.e, true
+			ts, keys = append(ts, at.t), append(keys, id)
 		}
 	}
-	return dmg, ok
+	if ok {
+		_, lapMs = calc.CycleClock(ts, keys)
+	}
+	return dmg, lapMs, ok
+}
+
+// attackDamage is what every damage comparison measures for b against its
+// target: with a cycle, a lap of it (its damage, and the damage per second
+// of the cycle running); without, a use of the damage window's attack. r is
+// b computed.
+func (s *Server) attackDamage(b calc.Build, r calc.Result) (expected, dps float64) {
+	if dmg, lap, ok := s.cycleDamage(b, r); ok {
+		if lap > 0 {
+			dps = dmg * 1000 / lap
+		}
+		return dmg, dps
+	}
+	d := s.damageView(b, r, "pt")
+	return d.Dmg.Expected, d.Dmg.Expected * d.Timing.PerSec
 }
 
 // tableAttack: id is an attack the damage table may list for b (the basic
@@ -186,4 +208,18 @@ func (s *Server) cycleName(b calc.Build, l string) string {
 		}
 	}
 	return tr(l, "Ciclo") + ": " + strings.Join(names, " → ")
+}
+
+// damageScore is the damage goal's measure of b: with a cycle, the damage
+// per second of the cycle running, so what makes a lap faster (ASPD, cast
+// times, after-cast delay, cooldowns) counts as much as what makes it hit
+// harder; without, the expected damage of a use of the attack.
+func (s *Server) damageScore(b calc.Build, r calc.Result) float64 {
+	if dmg, lap, ok := s.cycleDamage(b, r); ok {
+		if lap > 0 {
+			return dmg * 1000 / lap
+		}
+		return dmg
+	}
+	return s.damageView(b, r, "pt").Dmg.Expected
 }

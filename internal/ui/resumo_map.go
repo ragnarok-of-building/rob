@@ -308,8 +308,8 @@ func (a *App) mapPanel(gtx C) D {
 			}
 			return "—"
 		}
-		one := line(a.T("Mata em 1 uso"), fmt.Sprintf(a.T("%d de %d (%d%%)"), mv.OneUse, mv.Total, pct(mv)))
-		avg := line(a.T("Usos p/ matar, média do mapa"), avgOf(mv))
+		one := line(a.mapT(mv.Cycle, "Mata em 1 uso"), fmt.Sprintf(a.T("%d de %d (%d%%)"), mv.OneUse, mv.Total, pct(mv)))
+		avg := line(a.mapT(mv.Cycle, "Usos p/ matar, média do mapa"), avgOf(mv))
 		ws := []layout.Widget{}
 		if cv != nil {
 			// "now -> compared", green when better, as the Alvo tab does.
@@ -322,9 +322,9 @@ func (a *App) mapPanel(gtx C) D {
 				}
 			}
 			ws = append(ws, T(th, a.compareSummary()).Sz(SmallText).C(ColCompare).W())
-			one = arrow(a.T("Mata em 1 uso"), fmt.Sprintf("%d (%d%%)", mv.OneUse, pct(mv)), fmt.Sprintf("%d (%d%%)", cv.OneUse, pct(cv)),
+			one = arrow(a.mapT(mv.Cycle, "Mata em 1 uso"), fmt.Sprintf("%d (%d%%)", mv.OneUse, pct(mv)), fmt.Sprintf("%d (%d%%)", cv.OneUse, pct(cv)),
 				betterColor(float64(mv.OneUse), float64(cv.OneUse), false))
-			avg = arrow(a.T("Usos p/ matar, média do mapa"), avgOf(mv), avgOf(cv),
+			avg = arrow(a.mapT(mv.Cycle, "Usos p/ matar, média do mapa"), avgOf(mv), avgOf(cv),
 				betterColor(math.Round(mv.AvgUses*10), math.Round(cv.AvgUses*10), true))
 		} else if comparing {
 			ws = append(ws, T(th, a.compareSummary()+" · "+a.T("Calculando…")).Sz(SmallText).C(ColCompare).W())
@@ -362,7 +362,7 @@ func (a *App) mapPanel(gtx C) D {
 					})
 				}
 				c := cmpRow[r.ID]
-				ws = append(ws, func(gtx C) D { return a.mapRow(gtx, r, c, s.rows[r.ID]) })
+				ws = append(ws, func(gtx C) D { return a.mapRow(gtx, r, c, s.rows[r.ID], mv.Cycle) })
 			}
 			return Col(0, ws...)(gtx)
 		})
@@ -378,7 +378,7 @@ func (a *App) mapPanel(gtx C) D {
 // mapRow is one monster of the map list; with the equipment comparison
 // (c, the same monster for the compared build) the damage shows the gain
 // and the uses to kill "now -> compared" when they change.
-func (a *App) mapRow(gtx C, r view.MapRow, c *view.MapRow, cl *widget.Clickable) D {
+func (a *App) mapRow(gtx C, r view.MapRow, c *view.MapRow, cl *widget.Clickable, cycle bool) D {
 	th := a.Th
 	return cl.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -406,7 +406,7 @@ func (a *App) mapRow(gtx C, r view.MapRow, c *view.MapRow, cl *widget.Clickable)
 					T(th, a.T("sem atributos: clique para buscar no Divine Pride")).Sz(SmallText).C(ColMuted).Lines(1).W(),
 				}
 			} else {
-				unit := T(th, a.T("por uso")).Sz(SmallText).C(ColMuted).W()
+				unit := T(th, a.mapT(cycle, "por uso")).Sz(SmallText).C(ColMuted).W()
 				if c != nil {
 					// The colour says up or down: no arrow, the name keeps its room.
 					g := strings.TrimPrefix(strings.TrimPrefix(gainText(math.Round(r.Expected), math.Round(c.Expected), a.Lang), "▲ "), "▼ ")
@@ -424,14 +424,14 @@ func (a *App) mapRow(gtx C, r view.MapRow, c *view.MapRow, cl *widget.Clickable)
 				usesCol := ColMuted
 				switch {
 				case r.Uses == 1:
-					uses, usesCol = a.T("mata em 1 uso"), ColUp
+					uses, usesCol = a.mapT(cycle, "mata em 1 uso"), ColUp
 				case r.Uses > 1:
-					uses, usesCol = fmt.Sprintf(a.T("mata em %d usos"), r.Uses), ColText
+					uses, usesCol = fmt.Sprintf(a.mapT(cycle, "mata em %d usos"), r.Uses), ColText
 				}
 				if c != nil && c.Uses != r.Uses && r.Uses > 0 && c.Uses > 0 {
-					uses = fmt.Sprintf(a.T("mata em %d → %d usos"), r.Uses, c.Uses)
+					uses = fmt.Sprintf(a.mapT(cycle, "mata em %d → %d usos"), r.Uses, c.Uses)
 					if c.Uses == 1 {
-						uses = fmt.Sprintf(a.T("mata em %d → 1 uso"), r.Uses)
+						uses = fmt.Sprintf(a.mapT(cycle, "mata em %d → 1 uso"), r.Uses)
 					}
 					usesCol = betterColor(float64(r.Uses), float64(c.Uses), true)
 				}
@@ -607,4 +607,24 @@ func (a *App) compact(x float64) string {
 		return strconv.Itoa(int(math.Round(x/1e3))) + "k"
 	}
 	return view.FmtInt(int64(math.Round(x)))
+}
+
+// lapWords are the Mapa tab's texts in laps, for a build with a cycle: its
+// damage, uses to kill and DPS are a lap of the cycle's.
+var lapWords = map[string]string{
+	"Mata em 1 uso":                "Mata em 1 volta",
+	"Usos p/ matar, média do mapa": "Voltas p/ matar, média do mapa",
+	"por uso":                      "por volta",
+	"mata em 1 uso":                "mata em 1 volta",
+	"mata em %d usos":              "mata em %d voltas",
+	"mata em %d → %d usos":         "mata em %d → %d voltas",
+	"mata em %d → 1 uso":           "mata em %d → 1 volta",
+}
+
+// mapT translates a Mapa tab text, in laps when cycle is true.
+func (a *App) mapT(cycle bool, s string) string {
+	if l, ok := lapWords[s]; ok && cycle {
+		return a.T(l)
+	}
+	return a.T(s)
 }

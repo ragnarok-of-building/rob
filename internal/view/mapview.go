@@ -25,6 +25,9 @@ type MapView struct {
 	OneUse  int
 	AvgUses float64
 	Rows    []MapRow
+	// Cycle: the build has a cycle, so a row's damage, uses and DPS are a
+	// lap of it ("uses" are laps).
+	Cycle bool
 	// Converters: every attack element, with the element table's %
 	// averaged over the map (weighted by how many spawn), the one with the
 	// most expected damage on the map marked Best.
@@ -169,6 +172,17 @@ func (s *Server) mapDamage(b calc.Build, code, l string) *MapView {
 			row.Uses = int(math.Ceil(float64(mon.HP) / math.Round(row.Expected)))
 		}
 		row.DPS = row.Expected * d.Timing.PerSec
+		// With a cycle: a lap of it per monster, and laps to kill.
+		if dmg, lap, ok := s.cycleDamage(nb, r); ok {
+			mv.Cycle = true
+			row.Expected, row.DPS, row.Uses = dmg, 0, 0
+			if lap > 0 {
+				row.DPS = dmg * 1000 / lap
+			}
+			if dmg > 0 && mon.HP > 0 {
+				row.Uses = int(math.Ceil(float64(mon.HP) / math.Round(dmg)))
+			}
+		}
 		if row.Uses > 0 {
 			withData += x.Count
 			usesSum += row.Uses * x.Count
