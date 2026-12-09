@@ -13,7 +13,8 @@ func TestCycleClock(t *testing.T) {
 	ch := Timing{CastMs: 135, CooldownMs: 700, MotionMs: 520}
 	ts := []Timing{eg, fi, co, ch, co, ch}
 	keys := []int{1, 2, 3, 4, 3, 4}
-	steps, lap := CycleClock(ts, keys)
+	steps, l := CycleClock(ts, keys)
+	lap := l.Ms
 	if lap != 5000 {
 		t.Errorf("lap %v ms, want 5000 (Explosão Galática's cooldown)", lap)
 	}
@@ -44,16 +45,18 @@ func TestCycleClock(t *testing.T) {
 	}
 
 	// One skill alone goes at its own pace (AttackTiming's CycleMs).
-	steps, lap = CycleClock([]Timing{eg}, []int{1})
+	steps, l = CycleClock([]Timing{eg}, []int{1})
+	lap = l.Ms
 	if lap != 5000 || steps[0].WaitMs != 4480 {
 		t.Errorf("Explosão Galática alone: lap %v, step %+v", lap, steps[0])
 	}
 	// The same skill twice waits its cooldown in between.
-	_, lap = CycleClock([]Timing{fi, fi}, []int{2, 2})
+	_, l = CycleClock([]Timing{fi, fi}, []int{2, 2})
+	lap = l.Ms
 	if lap != 5000 {
 		t.Errorf("Firmamento twice: lap %v, want 2 × (0,5 s + 2 s)", lap)
 	}
-	if s, lap := CycleClock(nil, nil); s != nil || lap != 0 {
+	if s, lap := CycleClock(nil, nil); s != nil || lap.Ms != 0 {
 		t.Errorf("empty cycle: %v, %v", s, lap)
 	}
 }
@@ -73,8 +76,28 @@ func TestMotionDuringCast(t *testing.T) {
 		{"cooldown", Timing{CastMs: 500, AfterMs: 300, CooldownMs: 2000, MotionMs: 740}, 2500},
 		{"Earth Drive: no motion floor", Timing{AfterMs: 100, MotionMs: 520, NoMotionFloor: true}, 100},
 	} {
-		if _, lap := CycleClock([]Timing{tc.t}, []int{1}); int(lap) != tc.want {
+		if _, lap := CycleClock([]Timing{tc.t}, []int{1}); lap.Ms != float64(tc.want) || !lap.Steady() {
 			t.Errorf("%s: lap %v ms, want %d", tc.name, lap, tc.want)
 		}
+	}
+}
+
+// Laps that alternate: their mean over the pattern, flagged as not steady.
+func TestLapOf(t *testing.T) {
+	for _, tc := range []struct {
+		lens []int
+		want CycleLap
+	}{
+		{[]int{500, 500, 500, 500}, CycleLap{Ms: 500, Period: 1, MinMs: 500, MaxMs: 500}},
+		{[]int{3100, 3500, 3100, 3500, 3100, 3500}, CycleLap{Ms: 3300, Period: 2, MinMs: 3100, MaxMs: 3500}},
+		{[]int{1000, 1000, 1300, 1000, 1000, 1300}, CycleLap{Ms: 1100, Period: 3, MinMs: 1000, MaxMs: 1300}},
+		{[]int{1000, 1100, 1200, 1400}, CycleLap{Ms: 1175, Period: 0, MinMs: 1000, MaxMs: 1400}},
+	} {
+		if l := lapOf(tc.lens); l != tc.want {
+			t.Errorf("%v: %+v, want %+v", tc.lens, l, tc.want)
+		}
+	}
+	if (CycleLap{Period: 2}).Steady() || !(CycleLap{Period: 1}).Steady() {
+		t.Error("Steady")
 	}
 }
