@@ -191,7 +191,6 @@ func TestEquipFlow(t *testing.T) {
 	if !over {
 		t.Error("no tooltip over the equipped card")
 	}
-	h.shot("zz_card")
 	// The tooltip with its comparison draws.
 	a.Desk.ShowTip(func(gtx C) D {
 		return a.itemTip(gtx, weapon.ID, &view.SwapView{Current: "x", Lines: []view.StatLine{{Label: "ATQ", Old: "1", New: "2", Diff: "+1", Better: true}}})
