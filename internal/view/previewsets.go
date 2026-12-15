@@ -11,7 +11,9 @@ import (
 // The sets of the items the LATAM client does not have yet, in the
 // descriptions of the enchants they are made with: the client's text (Dom
 // Celestial, Dom Infernal) lists only the sets whose pieces it has, and the
-// preview enchants (Essência...) have English texts.
+// preview enchants (Essência...) have English texts. A patch can bring the
+// pieces without the text: the client's 2026-12-10 Dom texts still leave
+// out the Inquisitor, Biolo and Elemental Master sets it now has.
 
 var langs = []string{"pt", "es", "en"}
 
@@ -41,8 +43,15 @@ func completeSetTexts(c *gamedata.Catalog) {
 				it.Desc = gamedata.Lines{}
 			}
 			for _, l := range langs {
-				if sets := setTexts(c, id, l); len(sets) > 0 && !slices.Contains(it.Desc[l], setTitle(l)) {
-					// A new slice: the catalog's may be shared.
+				// Sets the client has every piece of but does not tell, as
+				// its own; only with its text here (the web page's arrive later).
+				if !it.Preview && len(it.Desc[l]) > 0 {
+					if sets := setTexts(c, id, l, false); len(sets) > 0 {
+						// A new slice: the catalog's may be shared.
+						it.Desc[l] = append(slices.Clone(it.Desc[l]), sets...)
+					}
+				}
+				if sets := setTexts(c, id, l, true); len(sets) > 0 && !slices.Contains(it.Desc[l], setTitle(l)) {
 					var text []string
 					if it.Preview {
 						text = []string{setTitle(l)} // instead of the English text
@@ -58,11 +67,13 @@ func completeSetTexts(c *gamedata.Catalog) {
 
 func setTitle(l string) string { return "^CC3D3D" + tr(l, setHeader) + "^000000" }
 
-// setTexts are the lines of the sets with preview pieces that id is part
-// of. The sets of a worn enchant with another one are told by the other
+// setTexts are the lines of the sets id is part of: those with preview
+// pieces, or else those with none whose pieces id's text does not name.
+// The sets of a worn enchant with another one are told by the other
 // (Essência), as in the client.
-func setTexts(c *gamedata.Catalog, id int, l string) []string {
+func setTexts(c *gamedata.Catalog, id int, l string, withPreview bool) []string {
 	var out []string
+	own := strings.Join(c.Items[id].Desc[l], "\n")
 	for _, ci := range c.CombosWith(id) {
 		cb := c.Combos[ci]
 		preview := false
@@ -82,8 +93,11 @@ func setTexts(c *gamedata.Catalog, id int, l string) []string {
 			other = other || it.SubType == "Enchant"
 			names = append(names, it.Name.Get(l))
 		}
-		if !preview || len(names) == 0 || other && !c.Items[id].Preview {
+		if preview != withPreview || len(names) == 0 || other && !c.Items[id].Preview {
 			continue
+		}
+		if !withPreview && slices.ContainsFunc(names, func(n string) bool { return n != "" && strings.Contains(own, n) }) {
+			continue // the client tells it
 		}
 		res := script.Eval(cb.Script, script.Context{BaseLv: 250, JobLv: 50, Param: map[string]int{}})
 		var bonus []string
