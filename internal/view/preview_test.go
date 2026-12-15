@@ -23,8 +23,10 @@ func TestGoodAndEvil(t *testing.T) {
 	}
 	preview, crowns, boots, weapons := 0, map[int]int{}, map[int]int{}, map[int]int{}
 	for id, it := range c.Items {
-		// The gear, not the refining hammers that share its name.
-		ge := strings.Contains(it.Name["en"], "of Good and Evil (") && (it.Type == "Armor" || it.Type == "Weapon")
+		// The gear, not the refining hammers that share its name. By the PT
+		// family name: the client's English ones vary (Inquisitor Ambivalent Boots).
+		pt := it.Name["pt"]
+		ge := (strings.HasPrefix(pt, "Coroa Ambivalente") || strings.HasPrefix(pt, "Bota Ambivalente")) && (it.Type == "Armor" || it.Type == "Weapon")
 		if it.Preview {
 			preview++
 			if !strings.Contains(it.Name["pt"], "(em breve)") || len(it.Desc["pt"]) == 0 {
@@ -154,5 +156,60 @@ func TestDomSets(t *testing.T) {
 				t.Errorf("Dom %d: Gelo Cortante +%d, want +%d", dom, x-r0.Extra[k], want)
 			}
 		}
+	}
+}
+
+// TestMagistralPreview: every 4th class has its Magistral shadow set (the
+// client's or a preview), each piece with souls in the 2nd position and
+// traits in the 3rd; a Dragon Knight's set and soul change the numbers.
+func TestMagistralPreview(t *testing.T) {
+	c, _ := stressCatalog(t)
+	pieces := map[int]int{}
+	for id := 24800; id <= 24871; id++ {
+		it := c.Items[id]
+		if it == nil {
+			continue
+		}
+		if len(c.Enchants[id][2]) == 0 || len(c.Enchants[id][3]) == 0 {
+			t.Errorf("%d %s: enchants %v", id, it.Name["pt"], c.Enchants[id])
+		}
+		for _, e := range c.Enchants[id][2] {
+			if c.Items[e] == nil || c.Items[e].Name["pt"] == "" || strings.Contains(c.Items[e].Name["pt"], "Soul") {
+				t.Errorf("%d: soul %d unnamed", id, e)
+			}
+		}
+		for jid, j := range c.Jobs {
+			if j.Fourth && j.CanEquip(it) {
+				pieces[jid]++
+			}
+		}
+	}
+	for jid, j := range c.Jobs {
+		if j.Fourth && len(j.Tree) > 0 && pieces[jid] != 4 {
+			t.Errorf("%s: %d Magistral pieces, want 4", j.Code, pieces[jid])
+		}
+	}
+
+	// Malha + Greva Magistral (Cavaleiro Draconiano) +10 with the Escudo
+	// Sombrio Magistral: traits +2 each piece; Alma de Espada
+	// Alada in the armor: +2 + 10/2 = +7%.
+	b := calc.Build{Job: 4252, BaseLv: 250, JobLv: 50, Stats: [6]int{100, 100, 100, 100, 100, 100}, Skills: map[int]int{}, Equip: map[string]calc.Equip{
+		calc.ShArmor:  {Item: 24800, Refine: 10, Cards: [4]int{0, 0, 312200}},
+		calc.ShShoes:  {Item: 24801, Refine: 10},
+		calc.ShShield: {Item: 24793, Refine: 10},
+	}}
+	calc.Normalize(&b, c)
+	if b.Equip[calc.ShArmor].Cards[2] != 312200 {
+		t.Fatalf("soul not kept: %+v", b.Equip[calc.ShArmor])
+	}
+	r := calc.Compute(b, c)
+	if got := r.Extra[`bSkillAtk DK_SERVANTWEAPON_ATK`] + r.Extra[`bSkillAtk DK_SERVANTWEAPON`]; got != 7 {
+		t.Errorf("Espada Alada +%d%%, want +7 (extra %v)", got, r.Extra)
+	}
+	nb := cloneBuild(b)
+	delete(nb.Equip, calc.ShShield)
+	r0 := calc.Compute(nb, c)
+	if d := r.Traits[calc.POW].Bonus - r0.Traits[calc.POW].Bonus; d != 2+2 {
+		t.Errorf("POD from the set: +%d, want +4 (2 + 2: traits +2 each piece)", d)
 	}
 }
