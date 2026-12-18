@@ -7,7 +7,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"strings"
 )
 
 func do(ctx context.Context, method string, r *Request) (*Response, error) {
@@ -35,11 +34,5 @@ func do(ctx context.Context, method string, r *Request) (*Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := make(map[string]string, len(res.Header))
-	for k, v := range res.Header {
-		if len(v) > 0 {
-			h[strings.ToLower(k)] = v[0]
-		}
-	}
-	return &Response{Status: res.StatusCode, header: h, Body: b}, nil
+	return &Response{Status: res.StatusCode, header: res.Header.Get, Body: b}, nil
 }

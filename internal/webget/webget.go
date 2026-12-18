@@ -6,7 +6,6 @@ package webget
 
 import (
 	"context"
-	"strings"
 	"time"
 )
 
@@ -32,13 +31,13 @@ type Request struct {
 // Response is a whole response: status, headers and body.
 type Response struct {
 	Status int
-	header map[string]string // lowercase names
+	header func(name string) string
 	Body   []byte
 }
 
 // Header returns a response header ("" when absent); the name's case does
 // not matter.
-func (r *Response) Header(name string) string { return r.header[strings.ToLower(name)] }
+func (r *Response) Header(name string) string { return r.header(name) }
 
 // Do sends the request and reads the whole answer. A non-2xx status is no
 // error: the caller reads Status.

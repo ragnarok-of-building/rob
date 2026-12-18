@@ -5,12 +5,12 @@ package webget
 import (
 	"context"
 	"errors"
-	"strings"
 	"syscall/js"
 )
 
-// do runs the browser's fetch. JS callbacks only hand results over a
-// buffered channel: they must never block.
+// do runs the browser's fetch. The only JS callbacks are the promises'
+// (called from the event loop, never during a call into JS), and they only
+// hand results over a buffered channel: they must never block.
 func do(ctx context.Context, method string, r *Request) (*Response, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -30,13 +30,20 @@ func do(ctx context.Context, method string, r *Request) (*Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := map[string]string{}
-	each := js.FuncOf(func(_ js.Value, args []js.Value) any {
-		h[strings.ToLower(args[1].String())] = args[0].String() // forEach(value, name)
-		return nil
-	})
-	res.Get("headers").Call("forEach", each) // synchronous
-	each.Release()
+	// Headers are read when asked (headers.get), never copied with
+	// headers.forEach: a callback from JS into Go in the middle of a call
+	// from Go into JS runs Go's event handling on this goroutine's stack,
+	// which crashed the page ("unexpected return pc for
+	// runtime.handleEvent") when a mouse event came in meanwhile. Go's
+	// own net/http for js walks the headers without callbacks too.
+	resHeaders := res.Get("headers")
+	header := func(name string) string {
+		v := resHeaders.Call("get", name)
+		if v.Type() != js.TypeString {
+			return ""
+		}
+		return v.String()
+	}
 	buf, err := await(ctx, abort, res.Call("arrayBuffer"))
 	if err != nil {
 		return nil, err
@@ -47,7 +54,7 @@ func do(ctx context.Context, method string, r *Request) (*Response, error) {
 	}
 	b := make([]byte, n)
 	js.CopyBytesToGo(b, js.Global().Get("Uint8Array").New(buf, 0, n))
-	return &Response{Status: res.Get("status").Int(), header: h, Body: b}, nil
+	return &Response{Status: res.Get("status").Int(), header: header, Body: b}, nil
 }
 
 // await waits for a promise; when ctx ends first, it aborts the request
