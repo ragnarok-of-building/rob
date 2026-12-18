@@ -24,18 +24,38 @@ var Langs = []string{"pt", "en", "es"}
 // Text is localized text keyed by language ("pt", "en", "es").
 type Text map[string]string
 
-// Get returns the text in lang, falling back to pt, then any language.
+// Get returns the text in lang, falling back to pt, en, es, then any
+// other language alphabetically.
 func (t Text) Get(lang string) string {
 	if s := t[lang]; s != "" {
 		return s
 	}
-	if s := t["pt"]; s != "" {
-		return s
+	for _, l := range Langs {
+		if s := t[l]; s != "" {
+			return s
+		}
 	}
-	for _, s := range t {
-		return s
+	for _, l := range otherLangs(t) {
+		if s := t[l]; s != "" {
+			return s
+		}
 	}
 	return ""
+}
+
+// otherLangs are m's languages outside Langs, sorted: a text missing in
+// the asked language falls back to Langs (pt first), then these, always
+// in the same order (ranging over the map would pick a different one
+// each run). Rare: the catalog's texts are in Langs.
+func otherLangs[V any](m map[string]V) []string {
+	var out []string
+	for l := range m {
+		if !slices.Contains(Langs, l) {
+			out = append(out, l)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Lines is localized multi-line text (client descriptions with ^RRGGBB codes).
@@ -46,11 +66,15 @@ func (l Lines) Get(lang string) []string {
 	if s := l[lang]; len(s) > 0 {
 		return s
 	}
-	if s := l["pt"]; len(s) > 0 {
-		return s
+	for _, k := range Langs {
+		if s := l[k]; len(s) > 0 {
+			return s
+		}
 	}
-	for _, s := range l {
-		return s
+	for _, k := range otherLangs(l) {
+		if s := l[k]; len(s) > 0 {
+			return s
+		}
 	}
 	return nil
 }

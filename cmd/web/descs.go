@@ -24,7 +24,7 @@ type itemDescs struct {
 // drawing, and hands them over. Until then the tooltips have no text; if
 // they never come, they stay so.
 func loadItemDescs(lang string, out chan<- itemDescs, wake func(), log *slog.Logger) {
-	b, err := fetch(pageURL("desc-"+lang+".json.gz?v="+version), func(int64) {})
+	b, err := fetch(hashedURL("desc-" + lang + ".json.gz"))
 	if err != nil {
 		log.Warn("item descriptions", "lang", lang, "err", err)
 		return

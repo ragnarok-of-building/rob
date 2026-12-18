@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
@@ -140,6 +141,19 @@ func containsSingular(s, t string) bool {
 
 // Normalize lowercases, strips accents and collapses spaces: "Poção  Vermelha" -> "pocao vermelha".
 func Normalize(s string) string {
+	// Most names are plain ASCII, which have no accents to strip: skip the
+	// Unicode transform, which allocates its buffers on every call and
+	// took most of the item index's build time (view.New, at startup).
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return strings.Join(strings.Fields(strings.ToLower(s)), " ")
+	}
 	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
 	out, _, err := transform.String(t, s)
 	if err != nil {

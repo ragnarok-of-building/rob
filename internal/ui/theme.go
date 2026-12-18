@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 
 	"gioui.org/font"
-	"gioui.org/font/gofont"
 	"gioui.org/font/opentype"
 	"gioui.org/text"
 	"gioui.org/unit"
@@ -124,10 +123,26 @@ func NewTheme() *Theme {
 		faces = append(faces, font.FontFace{Font: ff, Face: face})
 		hinted.Add(ff, fontPair{tt, f.alt})
 	}
-	faces = append(faces, gofont.Collection()...)
+	haveTahoma := len(faces) > 0
+	// Only the Go fonts the window uses: gofont.Collection would bring
+	// all twelve into the program (and parse them at startup).
+	for _, f := range []struct {
+		font font.Font
+		ttf  []byte
+	}{
+		{font.Font{Typeface: "Go"}, goregular.TTF},
+		{font.Font{Typeface: "Go", Weight: font.Bold}, gobold.TTF},
+		{font.Font{Typeface: "Go Mono"}, gomono.TTF},
+	} {
+		face, err := opentype.Parse(f.ttf)
+		if err != nil {
+			panic(err)
+		}
+		faces = append(faces, font.FontFace{Font: f.font, Face: face})
+	}
 	th := &Theme{Shaper: text.NewShaper(text.NoSystemFonts(), text.WithCollection(faces)), Text: hinted}
 	th.Font = font.Font{Typeface: "Tahoma"}
-	if len(faces) == len(gofont.Collection()) {
+	if !haveTahoma {
 		th.Font = font.Font{Typeface: "Go"}
 	}
 	th.Bold = th.Font

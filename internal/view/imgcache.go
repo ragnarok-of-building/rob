@@ -3,14 +3,14 @@ package view
 import (
 	"context"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"ragnarok-of-building/internal/webget"
 )
 
 // Icons (items, skills, monsters, classes) come from Divine Pride's static
@@ -30,13 +30,12 @@ var dpImgPath = regexp.MustCompile(`^images/(items/item|items/collection|skill|m
 
 type imgCache struct {
 	dir    string
-	origin string // dpStatic; tests point it elsewhere
-	client *http.Client
+	origin string   // dpStatic; tests point it elsewhere
 	locks  sync.Map // path -> *sync.Mutex: one download per icon at a time
 }
 
 func newImgCache(dir string) *imgCache {
-	return &imgCache{dir: dir, origin: dpStatic, client: &http.Client{Timeout: 15 * time.Second}}
+	return &imgCache{dir: dir, origin: dpStatic}
 }
 
 // get returns the cached file of an icon, fetching it once when missing.
@@ -63,28 +62,27 @@ func (c *imgCache) get(ctx context.Context, rel string) (string, error) {
 
 // fetch downloads one icon into file (only PNG/image responses, size-capped).
 func (c *imgCache) fetch(ctx context.Context, rel, file string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/"+rel, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "ragnarok-of-building")
-	res, err := c.client.Do(req)
+	res, err := webget.Do(ctx, &webget.Request{
+		URL:     c.origin + "/" + rel,
+		Header:  map[string]string{"User-Agent": "ragnarok-of-building"},
+		Timeout: 15 * time.Second,
+		MaxBody: maxImgBytes + 1,
+	})
 	if err != nil {
 		return err // offline: try again next time
 	}
-	defer res.Body.Close()
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}
-	if res.StatusCode == http.StatusNotFound {
+	if res.Status == webget.StatusNotFound {
 		os.WriteFile(file+".miss", nil, 0o644)
 		return os.ErrNotExist
 	}
-	if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "image/") {
+	if res.Status != webget.StatusOK || !strings.HasPrefix(res.Header("Content-Type"), "image/") {
 		return os.ErrNotExist
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, maxImgBytes+1))
-	if err != nil || len(b) > maxImgBytes || len(b) == 0 {
+	b := res.Body
+	if len(b) > maxImgBytes || len(b) == 0 {
 		return os.ErrNotExist
 	}
 	tmp := file + ".part"

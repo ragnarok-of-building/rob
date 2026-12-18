@@ -2,7 +2,7 @@
 
 // web is Ragnarok of Building in the browser: the same Gio window as the
 // desktop program, compiled to WebAssembly and served as a static site
-// (index.html, wasm_exec.js, app.wasm, catalog.json.gz; see `make web`).
+// (index.html, wasm_exec.js, app.wasm, catalog.gob.gz; see `make web`).
 //
 // Differences from the desktop: the game data is the catalog served next
 // to the page (no client import), the window state and saved builds live
@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"os"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"syscall/js"
@@ -35,11 +36,23 @@ import (
 
 const appTitle = "Ragnarok of Building"
 
-// version is set by `make web` (-X main.version=...); it keeps browsers
-// from using a cached catalog from an older release.
+// version is the release the window shows: index.html's robVersion (make
+// web stamps it there, not in app.wasm, so the program's bytes and hash
+// change only with its code). The files' URLs carry their own hashes
+// (see hashedURL).
 var version = "dev"
 
+// startupGC is the GC target while the catalog is decoded and the views
+// are built: the page has one thread, so every collection stops the
+// work, and these steps allocate a lot that stays. The default comes
+// back once the views are ready.
+const startupGC = 400
+
 func main() {
+	defaultGC := debug.SetGCPercent(startupGC)
+	if v := js.Global().Get("robVersion"); v.Type() == js.TypeString && v.String() != "" {
+		version = v.String()
+	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})) // the browser console
 	files := store.Browser()
 	ui.UseSavedTheme(files) // before the startup screen
@@ -56,6 +69,7 @@ func main() {
 
 	go func() {
 		v, err := load(st, log)
+		debug.SetGCPercent(defaultGC)
 		if err != nil {
 			log.Error("startup", "err", err)
 			st.fail(err)
@@ -147,9 +161,7 @@ func load(st *status, log *slog.Logger) (*view.Views, error) {
 	// index.html started this download along with the program's.
 	b, err := awaitBytes(js.Global().Get("robCatalog"))
 	if err == errNoPromise {
-		b, err = fetch(pageURL("catalog.json.gz?v="+version), func(n int64) {
-			st.replaceLast(fmt.Sprintf("Baixando os dados do jogo… %.1f MB", float64(n)/(1<<20)))
-		})
+		b, err = fetch(hashedURL("catalog.gob.gz"))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("não deu para baixar os dados do jogo: %w", err)
@@ -158,7 +170,7 @@ func load(st *status, log *slog.Logger) (*view.Views, error) {
 	st.say("Preparando os dados do jogo…")
 	// One thread: let the browser draw that line before decoding takes it.
 	time.Sleep(100 * time.Millisecond)
-	cat, err := gamedata.Read(bytesReader(b))
+	cat, err := gamedata.ReadGob(bytesReader(b))
 	if err != nil {
 		return nil, fmt.Errorf("catálogo do jogo: %w", err)
 	}
@@ -185,15 +197,6 @@ func (s *status) get() ui.StartupStatus {
 func (s *status) say(line string) {
 	s.mu.Lock()
 	s.lines = append(s.lines, line)
-	s.mu.Unlock()
-	s.invalidate()
-}
-
-func (s *status) replaceLast(line string) {
-	s.mu.Lock()
-	if n := len(s.lines); n > 0 {
-		s.lines[n-1] = line
-	}
 	s.mu.Unlock()
 	s.invalidate()
 }
