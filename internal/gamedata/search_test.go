@@ -9,6 +9,18 @@ func TestNormalize(t *testing.T) {
 	if got := Normalize("  Poção   Vermelha "); got != "pocao vermelha" {
 		t.Errorf("got %q", got)
 	}
+	// The ASCII fast path lowercases and collapses spaces like the rest.
+	for in, want := range map[string]string{
+		"  Red   POTION\t": "red potion",
+		"Poring Card [1]":  "poring card [1]",
+		"":                 "",
+		"   ":              "",
+		"Ángel  Ñandú":     "angel nandu",
+	} {
+		if got := Normalize(in); got != want {
+			t.Errorf("Normalize(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
 
 func TestSearch(t *testing.T) {

@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
+
+	"ragnarok-of-building/internal/webget"
 )
 
 // Builds can be shared as a paste on dpaste.com (anonymous, no key, and it
@@ -34,7 +34,16 @@ var (
 	codeInPaste = regexp.MustCompile(`\b(z[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{16,})`)
 )
 
-var pasteHTTP = &http.Client{Timeout: 15 * time.Second}
+// pasteTimeout bounds each call to the paste service.
+const pasteTimeout = 15 * time.Second
+
+// Statuses readPaste gives back with an error.
+const (
+	statusBadRequest          = 400
+	statusNotFound            = 404
+	statusUnprocessableEntity = 422
+	statusBadGateway          = 502
+)
 
 func (s *Server) pasteBase() string {
 	if s.opt.PasteURL != "" {
@@ -57,19 +66,20 @@ func (s *Server) createPaste(ctx context.Context, code, text string) (string, er
 		"title":       {"Ragnarok of Building"},
 		"expiry_days": {fmt.Sprint(pasteDays)},
 	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, s.pasteBase()+"/api/v2/", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	res, err := pasteHTTP.Do(req)
+	res, err := webget.Do(ctx, &webget.Request{
+		Method:  "POST",
+		URL:     s.pasteBase() + "/api/v2/",
+		Header:  map[string]string{"Content-Type": "application/x-www-form-urlencoded"},
+		Body:    []byte(form.Encode()),
+		Timeout: pasteTimeout,
+		MaxBody: 1024,
+	})
 	if err != nil {
 		return "", fmt.Errorf("paste service unreachable: %w", err)
 	}
-	defer res.Body.Close()
-	out, _ := io.ReadAll(io.LimitReader(res.Body, 1024))
-	id, err := s.pasteIDOf(strings.TrimSpace(string(out)))
-	if res.StatusCode != http.StatusCreated || err != nil {
-		return "", fmt.Errorf("paste service refused (%d)", res.StatusCode)
+	id, err := s.pasteIDOf(strings.TrimSpace(string(res.Body)))
+	if res.Status != webget.StatusCreated || err != nil {
+		return "", fmt.Errorf("paste service refused (%d)", res.Status)
 	}
 	return id, nil
 }
@@ -107,24 +117,19 @@ func (s *Server) readPaste(ctx context.Context, link string) (string, int, error
 	if !barePaste.MatchString(id) {
 		var err error
 		if id, err = s.pasteIDOf(link); err != nil {
-			return "", http.StatusBadRequest, err
+			return "", statusBadRequest, err
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, s.pasteBase()+"/"+id+".txt", nil)
-	res, err := pasteHTTP.Do(req)
+	res, err := webget.Get(ctx, s.pasteBase()+"/"+id+".txt", pasteTimeout, maxBuildBody*2)
 	if err != nil {
-		return "", http.StatusBadGateway, errors.New("paste service unreachable")
+		return "", statusBadGateway, errors.New("paste service unreachable")
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return "", http.StatusNotFound, fmt.Errorf("paste not found (%d)", res.StatusCode)
+	if res.Status != webget.StatusOK {
+		return "", statusNotFound, fmt.Errorf("paste not found (%d)", res.Status)
 	}
-	text, _ := io.ReadAll(io.LimitReader(res.Body, maxBuildBody*2))
-	code := findBuildCode(text)
+	code := findBuildCode(res.Body)
 	if code == "" {
-		return "", http.StatusUnprocessableEntity, errors.New("no build code in the paste")
+		return "", statusUnprocessableEntity, errors.New("no build code in the paste")
 	}
 	return code, 0, nil
 }

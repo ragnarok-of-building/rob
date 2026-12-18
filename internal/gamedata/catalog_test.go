@@ -92,3 +92,19 @@ func TestRatioAt(t *testing.T) {
 		t.Errorf("en lv3 = %d %v", v, ok)
 	}
 }
+
+// A text missing in the asked language and in pt falls back in a fixed
+// order (en, es, then others alphabetically), not the map's random one.
+func TestFallbackOrder(t *testing.T) {
+	for i := 0; i < 50; i++ {
+		if got := (Text{"es": "es", "en": "en", "zh": "zh"}).Get("pt"); got != "en" {
+			t.Fatalf("Text.Get = %q, want en", got)
+		}
+		if got := (Text{"zh": "zh", "fr": "fr"}).Get("pt"); got != "fr" {
+			t.Fatalf("Text.Get = %q, want fr", got)
+		}
+		if got := (Lines{"es": {"es"}, "en": {"en"}, "pt": {}}).Get("pt"); len(got) != 1 || got[0] != "en" {
+			t.Fatalf("Lines.Get = %q, want [en]", got)
+		}
+	}
+}

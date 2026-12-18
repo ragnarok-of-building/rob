@@ -8,13 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
-	"ragnarok-of-building/internal/icons"
-	"ragnarok-of-building/internal/ui"
 	"strings"
 	"sync/atomic"
 	"syscall/js"
 	"time"
+
+	"ragnarok-of-building/internal/icons"
+	"ragnarok-of-building/internal/ui"
+	"ragnarok-of-building/internal/webget"
 )
 
 // maxOpenFile caps what the file picker reads (the replay limit is 16 MB;
@@ -29,29 +30,29 @@ func pageURL(rel string) string {
 	return js.Global().Get("URL").New(rel, js.Global().Get("location").Get("href")).Call("toString").String()
 }
 
-// fetch downloads url, reporting the bytes read so far.
-func fetch(url string, progress func(n int64)) ([]byte, error) {
-	res, err := http.Get(url)
+// hashedURL is the URL of a file next to the page with its contents' hash
+// from index.html's robHash (tools/webhash), so the browser keeps it
+// cached until it changes; the version where the page has no hash for it.
+func hashedURL(rel string) string {
+	v := version
+	if h := js.Global().Get("robHash"); h.Type() == js.TypeObject {
+		if s := h.Get(rel); s.Type() == js.TypeString {
+			v = s.String()
+		}
+	}
+	return pageURL(rel + "?v=" + v)
+}
+
+// fetch downloads url (the browser's fetch, through webget).
+func fetch(url string) ([]byte, error) {
+	res, err := webget.Get(context.Background(), url, 0, 0)
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", url, res.Status)
+	if res.Status != webget.StatusOK {
+		return nil, fmt.Errorf("%s: %d", url, res.Status)
 	}
-	var buf bytes.Buffer
-	chunk := make([]byte, 256<<10)
-	for {
-		n, err := res.Body.Read(chunk)
-		buf.Write(chunk[:n])
-		progress(int64(buf.Len()))
-		if err == io.EOF {
-			return buf.Bytes(), nil
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
+	return res.Body, nil
 }
 
 // openFile shows the browser's file picker and reads the chosen file. The
@@ -202,24 +203,19 @@ func getSprite(ctx context.Context, name string) ([]byte, error) {
 }
 
 // getStatic reads a file of a folder of pictures served next to the page.
-// Its index changes with each import, so it carries the version; the
+// Its index changes with each import, so it carries its hash; the
 // pictures are named by their contents and never change.
 func getStatic(ctx context.Context, dir, name string) ([]byte, error) {
 	url := pageURL(dir + name)
 	if name == icons.IndexFile {
-		url += "?v=" + version
+		url = hashedURL(dir + name)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	res, err := webget.Get(ctx, url, 0, 4<<20)
 	if err != nil {
 		return nil, err
 	}
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
+	if res.Status != webget.StatusOK {
+		return nil, fmt.Errorf("%s: %d", name, res.Status)
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", name, res.Status)
-	}
-	return io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	return res.Body, nil
 }

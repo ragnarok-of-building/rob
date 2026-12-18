@@ -9,14 +9,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
+
+	"ragnarok-of-building/internal/webget"
 )
 
 const baseURL = "https://www.divine-pride.net/api/database"
@@ -39,7 +39,7 @@ type Client struct {
 	key      string
 	server   string // x-server alias, e.g. "LATAM"
 	cacheDir string
-	http     *http.Client
+	timeout  time.Duration
 	minGap   time.Duration
 
 	mu   sync.Mutex
@@ -52,7 +52,7 @@ func New(apiKey, server, cacheDir string) *Client {
 		key:      apiKey,
 		server:   server,
 		cacheDir: cacheDir,
-		http:     &http.Client{Timeout: 15 * time.Second},
+		timeout:  15 * time.Second,
 		minGap:   500 * time.Millisecond, // conservative: the real limit is per-key and unpublished
 	}
 }
@@ -70,33 +70,30 @@ func (c *Client) Get(ctx context.Context, kind Kind, id int, lang string) ([]byt
 	u := fmt.Sprintf("%s/%s/%d?apiKey=%s", baseURL, kind, id, url.QueryEscape(c.key))
 	for attempt := 0; attempt < 4; attempt++ {
 		c.wait()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		resp, err := webget.Do(ctx, &webget.Request{
+			URL:     u,
+			Header:  map[string]string{"Accept-Language": lang, "x-server": c.server},
+			Timeout: c.timeout,
+			MaxBody: 8 << 20,
+		})
 		if err != nil {
-			return nil, errors.New("divinepride: build request")
-		}
-		req.Header.Set("Accept-Language", lang)
-		req.Header.Set("x-server", c.server)
-
-		resp, err := c.http.Do(req)
-		if err != nil {
-			// Never wrap err: *url.Error contains the URL, which contains the API key.
+			// Never wrap err: it can contain the URL, which contains the API key.
 			return nil, fmt.Errorf("divinepride: %s %d: request failed", kind, id)
 		}
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-		resp.Body.Close()
+		body := resp.Body
 
-		switch resp.StatusCode {
-		case http.StatusOK:
+		switch resp.Status {
+		case webget.StatusOK:
 			if cachePath != "" {
 				_ = os.MkdirAll(filepath.Dir(cachePath), 0o755)
 				_ = os.WriteFile(cachePath, body, 0o644)
 			}
 			return body, nil
-		case http.StatusNotFound:
+		case webget.StatusNotFound:
 			return nil, ErrNotFound
-		case http.StatusTooManyRequests:
+		case webget.StatusTooManyRequests:
 			delay := 5 * time.Second
-			if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
+			if s, err := strconv.Atoi(resp.Header("Retry-After")); err == nil && s > 0 {
 				delay = time.Duration(s) * time.Second
 			}
 			select {
@@ -105,10 +102,10 @@ func (c *Client) Get(ctx context.Context, kind Kind, id int, lang string) ([]byt
 			case <-ctx.Done():
 				return nil, ctx.Err()
 			}
-		case http.StatusUnauthorized:
+		case webget.StatusUnauthorized:
 			return nil, errors.New("divinepride: invalid or missing API key (401)")
 		default:
-			return nil, fmt.Errorf("divinepride: %s %d: HTTP %d", kind, id, resp.StatusCode)
+			return nil, fmt.Errorf("divinepride: %s %d: HTTP %d", kind, id, resp.Status)
 		}
 	}
 	return nil, fmt.Errorf("divinepride: %s %d: rate limited, gave up", kind, id)
