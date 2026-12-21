@@ -3,7 +3,6 @@ package view
 import (
 	"context"
 	"slices"
-	"strings"
 
 	"ragnarok-of-building/internal/calc"
 	"ragnarok-of-building/internal/gamedata"
@@ -45,15 +44,6 @@ type (
 	ReplaySkill  = rdmgSkill
 	ReplayMob    = rdmgMob
 )
-
-// SlotInfo is one Equipment window slot: key, label (Portuguese, translate
-// with Tr) and side ("L" or "R").
-type SlotInfo = slotInfo
-
-// EquipSlots, ShadowSlots and CostumeSlots are the Equipment window's tabs.
-func EquipSlots() []SlotInfo   { return equipSlots }
-func ShadowSlots() []SlotInfo  { return shadowSlots }
-func CostumeSlots() []SlotInfo { return costumeSlots }
 
 // Catalog is the game data the views read.
 func (v *Views) Catalog() *gamedata.Catalog { return v.s.opt.Catalog }
@@ -164,9 +154,6 @@ func (v *Views) Item(id int, l string) *ItemView {
 	return &iv
 }
 
-// ItemTypes are the item database filters (value, Portuguese label).
-func ItemTypes() [][2]string { return itemTypes }
-
 // SearchItems is the item database search.
 func (v *Views) SearchItems(q, typ, l string) []ItemView { return v.s.searchItems(q, typ, l) }
 
@@ -239,9 +226,6 @@ func (v *Views) ReadPaste(ctx context.Context, link string) (string, error) {
 	code, _, err := v.s.readPaste(ctx, link)
 	return code, err
 }
-
-// FindBuildCode finds a build code in pasted text (a link or a bare code).
-func FindBuildCode(text string) string { return findBuildCode([]byte(strings.TrimSpace(text))) }
 
 // EncodeBuild and DecodeBuild are the share codes.
 func EncodeBuild(b calc.Build) string            { return encodeBuild(b) }

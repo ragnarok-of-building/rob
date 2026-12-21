@@ -49,9 +49,6 @@ func (d *Desk) PopupOpen(p *Popup) bool { return d.popup == p }
 // ShowTip sets this frame's tooltip, drawn next to the mouse.
 func (d *Desk) ShowTip(w layout.Widget) { d.tip = w }
 
-// Mouse is the pointer position on the desk.
-func (d *Desk) Mouse() image.Point { return d.mouse }
-
 func (d *Desk) layoutOverlay(gtx C, size image.Point) {
 	if p := d.popup; p != nil {
 		// A transparent catcher: a click outside closes the popup.

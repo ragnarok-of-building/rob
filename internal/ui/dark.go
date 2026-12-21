@@ -12,9 +12,6 @@ import (
 
 var dark bool
 
-// IsDark tells whether the dark theme is on.
-func IsDark() bool { return dark }
-
 // named are the variable colors and their dark versions.
 var named = []struct {
 	v    *color.NRGBA

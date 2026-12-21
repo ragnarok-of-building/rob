@@ -2,11 +2,11 @@
 
 Stack: Go · [Gio](https://gioui.org), compiled to WebAssembly and run in the browser · data from the LATAM client itself · PT-BR / ES / EN.
 
-The desktop program (`cmd/app`) was discontinued on 2026-11-26 and its releases were removed; its last state is the `desktop` branch, and the code still in `main` is due to be removed. The older HTMX web version lives on the `legacy-web` branch.
+The desktop program (`cmd/app`) was discontinued on 2026-11-26 and removed from `main` on 2026-12-21; its last state is the `desktop` branch. The older HTMX web version lives on the `legacy-web` branch.
 
 ## Game data
 
-The game data is read from, in order: a `data.grf` and `System` folder copied next to the executable; the `catalog.json.gz` there; the installed client; the `catalog.json.gz` attached to the program's release, downloaded once. Without a catalog it finds the RO LATAM client (or asks for its folder), downloads rAthena's tables and latam-ro-calc's monster list once, and builds the catalog from that client; after each game patch it rebuilds it by itself.
+The site loads the committed `data/gen/catalog.json.gz` (split by `tools/websplit`, below). It is built here from the RO LATAM client, rAthena's tables and latam-ro-calc's monster list (see Running from source).
 
 ## Web version
 
@@ -36,7 +36,7 @@ go run ./cmd/spriteimport   # character bodies, hair and headgears -> web/sprite
 and every time:
 
 ```powershell
-go run ./cmd/app            # the program's window
+make web-serve             # the site on http://localhost:8080 (without make: the web target's steps by hand)
 go test ./...
 ```
 
@@ -46,11 +46,9 @@ Re-run `go run ./cmd/import`, then `go run ./cmd/iconimport` and `go run ./cmd/s
 
 **Character.** The equipment window draws the character standing and facing the viewer, with its headgears (`internal/sprite`). `cmd/spriteimport` reads the client's `.spr` (pictures) and `.act` (animations) from `data.grf` and draws frame 0 of action 0 of: every job's body, male and female (`data\sprite\인간족\몸통\<sex>\<name>_<sex>`, Doram under `도람족`; the job → name table is in `cmd/spriteimport/jobs.go`, since the client keeps it in its executable), every hair style (`머리통`), and every head and costume-head item of the catalog (its `ClassNum` → `AccNameTable` in `accname.lub` → `data\sprite\악세사리\<sex>\<sex><name>`). It writes PNGs named by their contents plus `index.json` with each picture's origin and anchor (~2.8 MB, ~2,200 pictures). `sprite.Served.Character` puts them together: each head and headgear's anchor on the body's, headgears drawn lower, top, middle, one worn in several positions once; a job with one sex only (Odalisca, Bardo...) falls back to the other. Sex, hair style and "Mostrar visuais" (costume headgear over the headgear of its position) are the window's own choices, kept with the window state, not in the build. Not drawn yet: garments, weapons, hair colours, other directions.
 
-**Linux (and macOS).** The same window runs there. The committed `data/gen/catalog.json.gz` is used, so no game client is needed: `go run ./cmd/app` from the repository. Gio needs cgo and the desktop libraries (Debian/Ubuntu: `gcc pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev`). File and folder pickers use `zenity` or `kdialog` (osascript on macOS). Under `go run` the program works in the current folder instead of next to the temporary executable.
+**Languages.** The settings menu (the gear in the Menu window) has a PT / EN / ES picker, kept with the window state. Game data (items, skills, classes, monsters) comes in each language from the client; the interface texts are in `internal/view/i18n_dict.go`, keyed by the Portuguese text.
 
-**Languages.** The settings menu (the gear in the Menu window) has a PT / EN / ES picker, kept in `data/ui.json`. Game data (items, skills, classes, monsters) comes in each language from the client; the interface texts are in `internal/view/i18n_dict.go`, keyed by the Portuguese text.
-
-**Code.** `internal/calc` is the formula engine; `internal/view` computes what each window shows (build, equipment, buffs, damage, skill tree, optimizer, replay recap) as plain structs; `internal/edit` holds the editing rules (linked headgear slots, exclusive buffs, skill tree points); `internal/ui` draws the windows with Gio; `cmd/app` is the program (startup, import, window).
+**Code.** `internal/calc` is the formula engine; `internal/view` computes what each window shows (build, equipment, buffs, damage, skill tree, optimizer, replay recap) as plain structs; `internal/edit` holds the editing rules (linked headgear slots, exclusive buffs, skill tree points); `internal/ui` draws the windows with Gio; `cmd/web` is the program (startup, catalog download, window).
 
 **Windows:** Menu (gear: floating windows Alt+W, reset layout, open all, language), Basic Info (Alt+V, class list Alt+J), Status (Alt+A), Equipment (Alt+Q), Skills (Alt+S), Bonuses (Alt+B), Target/Damage (Alt+D), Buffs (Alt+U), Optimizer (Alt+O), Item database (Alt+E), Saved builds (Alt+C), Share (Alt+L), Shortcuts (Alt+H), and the replay damage recap after importing a `.rrf`. Saved builds live in `builds.json` next to the program.
 

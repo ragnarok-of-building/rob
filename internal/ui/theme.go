@@ -1,7 +1,7 @@
-// Package ui is the native interface of Ragnarok of Building, drawn with
-// Gio: RO-client-style windows (the look of the retired web version's
-// ro-ui.css), without a browser engine. It only uses Gio's portable
-// packages; the window itself (gioui.org/app) is opened by cmd/app.
+// Package ui is the interface of Ragnarok of Building, drawn with Gio:
+// RO-client-style windows (the look of the retired web version's
+// ro-ui.css). It only uses Gio's portable packages; the window itself
+// (gioui.org/app) is opened by cmd/web.
 package ui
 
 import (

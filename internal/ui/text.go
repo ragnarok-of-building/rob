@@ -38,7 +38,6 @@ func (t Txt) Sz(s unit.Sp) Txt    { t.Size = s; return t }
 func (t Txt) Lines(n int) Txt     { t.MaxLines = n; return t }
 func (t Txt) Bold() Txt           { t.Font = t.th.Bold; return t }
 func (t Txt) Center() Txt         { t.Align = text.Middle; return t }
-func (t Txt) Right() Txt          { t.Align = text.End; return t }
 func (t Txt) Wrapping() Txt       { t.Wrap = true; return t }
 func (t Txt) F(f font.Font) Txt   { t.Font = f; return t }
 func (t Txt) Layout(gtx C) D      { return t.layout(gtx) }
