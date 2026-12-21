@@ -36,29 +36,69 @@ func multiHead(it *gamedata.Item) bool {
 	return n > 1 || c > 1
 }
 
+// wornOnce counts an item stored in several headgear slots (multiHead)
+// once, while each slot can still hold cards of its own: a costume that
+// covers upper, middle and lower keeps each position's enchant in that slot
+// (Alcance Topo, Meio, Baixo). A card counts unless an earlier slot of the
+// same item already holds it. Item ID -> card ID -> copies counted.
+type wornOnce map[int]map[int]int
+
+// cards returns the cards of e that count, and whether the item itself
+// does (false for the second and later slots of a multi-slot item).
+func (w wornOnce) cards(it *gamedata.Item, e Equip) (cards []int, item bool) {
+	if !multiHead(it) {
+		for _, cd := range e.Cards {
+			if cd > 0 {
+				cards = append(cards, cd)
+			}
+		}
+		return cards, true
+	}
+	done, seen := w[e.Item]
+	if !seen {
+		done = map[int]int{}
+		w[e.Item] = done
+	}
+	here := map[int]int{}
+	for _, cd := range e.Cards {
+		if cd <= 0 {
+			continue
+		}
+		here[cd]++
+		if here[cd] > done[cd] {
+			cards = append(cards, cd)
+		}
+	}
+	for cd, n := range here {
+		done[cd] = max(done[cd], n)
+	}
+	return cards, !seen
+}
+
 // applyCombos adds the scripts of every item combo (rAthena item_combos.yml)
 // whose items are all equipped, cards included. An item listed twice needs
 // two copies (e.g. a pair of rings); an item worn in several slots (upper +
-// middle headgear) counts once. Returns the active sets and what each adds.
+// middle headgear) counts once, the cards of each of its slots too
+// (wornOnce). Returns the active sets and what each adds.
 func applyCombos(c *gamedata.Catalog, b *Build, ctx script.Context, bonus, extra map[string]int, skipped *int) ([][]int, []ComboEffect) {
 	if len(c.Combos) == 0 {
 		return nil, nil
 	}
 	have := map[int]int{}
-	counted := map[int]bool{}
+	worn := wornOnce{}
 	for _, slot := range Slots {
 		e, ok := b.Equip[slot]
 		if !ok || e.Item == 0 {
 			continue
 		}
-		if it := c.Items[e.Item]; it != nil && multiHead(it) {
-			if counted[e.Item] {
-				continue
-			}
-			counted[e.Item] = true
+		cards, item := e.Cards[:], true
+		if it := c.Items[e.Item]; it != nil {
+			cards, item = worn.cards(it, e)
 		}
-		have[e.Item]++
-		for _, cd := range e.Cards {
+		if item {
+			have[e.Item]++
+		}
+		for _, cd := range cards {
 			if cd > 0 {
 				have[cd]++
 			}
