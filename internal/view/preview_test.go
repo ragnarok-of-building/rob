@@ -173,6 +173,15 @@ func TestMagistralPreview(t *testing.T) {
 		if len(c.Enchants[id][2]) == 0 || len(c.Enchants[id][3]) == 0 {
 			t.Errorf("%d %s: enchants %v", id, it.Name["pt"], c.Enchants[id])
 		}
+		// English as the client's (Master Imperial Guard Armor): "master" finds them.
+		if it.Preview && !strings.HasPrefix(it.Name["en"], "Master ") {
+			t.Errorf("%d: English name %q", id, it.Name["en"])
+		}
+		for _, s := range it.Desc["en"] {
+			if strings.HasPrefix(s, "M. ") {
+				t.Errorf("%d: set list names %q", id, s)
+			}
+		}
 		for _, e := range c.Enchants[id][2] {
 			if c.Items[e] == nil || c.Items[e].Name["pt"] == "" || strings.Contains(c.Items[e].Name["pt"], "Soul") {
 				t.Errorf("%d: soul %d unnamed", id, e)

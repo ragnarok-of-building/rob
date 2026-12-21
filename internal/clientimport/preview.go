@@ -134,6 +134,21 @@ func soulPicture(c *gamedata.Catalog, db *rathena.DB) string {
 	return best
 }
 
+// masterName puts rAthena's "M. Night Watch Shadow Armor" in the client's
+// English form (Master Imperial Guard Armor), so "master" finds it.
+func masterName(en string) (string, bool) {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(en), "M. ")
+	if !ok {
+		return en, false
+	}
+	for part := range magistralPieces {
+		if strings.HasSuffix(rest, " Shadow "+part) {
+			return "Master " + strings.TrimSuffix(rest, " Shadow "+part) + " " + part, true
+		}
+	}
+	return en, false
+}
+
 func previewName(c *gamedata.Catalog, aegis, en, script string) gamedata.Text {
 	name := gamedata.Text{"pt": en, "es": en, "en": en}
 	classOf := func(suffix, l string) string {
@@ -170,6 +185,9 @@ func previewName(c *gamedata.Catalog, aegis, en, script string) gamedata.Text {
 			} else if ns := soulNames(c, script, en); len(ns) > 0 {
 				name[l] = "Alma de " + ns[0][l] // as the client's (Alma de Golpe do Destino)
 			}
+		}
+		if n, ok := masterName(en); ok {
+			name["en"] = n
 		}
 	}
 	if n, ok := strings.CutPrefix(aegis, "Ch01_S_E_GAE0"); ok {
@@ -289,8 +307,14 @@ func PreviewTexts(c *gamedata.Catalog, path string) error {
 		if strings.ContainsFunc(x.Description, func(r rune) bool { return unicode.IsLetter(r) && r > 0x24F }) {
 			continue // not English (the souls' are Thai): the text written here, if any (soulDesc)
 		}
+		lines := strings.Split(strings.TrimSpace(x.Description), "\n")
+		for i, s := range lines {
+			if n, ok := masterName(s); ok { // the set lists name the pieces as the items do
+				lines[i] = n
+			}
+		}
 		for l, n := range notes {
-			it.Desc[l] = append([]string{n, "--------------------------"}, strings.Split(strings.TrimSpace(x.Description), "\n")...)
+			it.Desc[l] = append([]string{n, "--------------------------"}, lines...)
 		}
 	}
 	for _, it := range c.Items {
