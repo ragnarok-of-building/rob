@@ -721,7 +721,7 @@ func Compute(b Build, c *gamedata.Catalog) Result {
 	extra := map[string]int{}
 	r.WeaponType = "Fist"
 	shield := false
-	seen := map[int]bool{} // multi-slot items (e.g. upper+mid headgear) count once
+	worn := wornOnce{} // multi-slot items (e.g. upper+mid headgear) count once
 	refineDef := 0         // armor refine DEF in 1/100, summed then divided (rAthena)
 	wlv5Traits := 0        // P.ATK/S.MATK from level 5 weapon refine
 	for _, slot := range Slots {
@@ -744,10 +744,30 @@ func Compute(b Build, c *gamedata.Catalog) Result {
 			r.Ammo = it
 			continue
 		}
-		if seen[e.Item] && multiHead(it) {
+		// Cards and enchants read the refine and grade of the item they are in.
+		addCard := func(cd int) {
+			ci := c.Items[cd]
+			if cd <= 0 || ci == nil {
+				return
+			}
+			cctx := sbase
+			cctx.Refine, cctx.Grade = e.Refine, e.Grade
+			cctx.ArmorLv, cctx.WeaponLv, cctx.Host = it.ArmorLv, it.WeaponLv, it.ID // the item the card is in
+			cr := script.Eval(itemScript(ci, &r.SkippedScriptEffects), cctx)
+			lenv.overLatam(ci, cd, slot, false, e.Refine, &cr)
+			effects.add(cd, ci, cctx, cr.Autobonus, slot, false, e.Refine)
+			r.noteSources("card", cr.Bonus, cd)
+			addAll(bonus, cr.Bonus)
+			addAll(extra, cr.Extra)
+			r.SkippedScriptEffects += cr.Skipped
+		}
+		cards, wearItem := worn.cards(it, e)
+		if !wearItem { // a later slot of a multi-slot item: only its own cards
+			for _, cd := range cards {
+				addCard(cd)
+			}
 			continue
 		}
-		seen[e.Item] = true
 		ctx := sbase
 		ctx.Refine, ctx.Grade = e.Refine, e.Grade
 		ctx.ArmorLv, ctx.WeaponLv, ctx.Host = it.ArmorLv, it.WeaponLv, it.ID
@@ -769,20 +789,8 @@ func Compute(b Build, c *gamedata.Catalog) Result {
 				r.SkippedScriptEffects += or.Skipped
 			}
 		}
-		for _, cd := range e.Cards {
-			if ci := c.Items[cd]; cd > 0 && ci != nil {
-				// Cards and enchants read the refine and grade of the item they are in.
-				cctx := sbase
-				cctx.Refine, cctx.Grade = e.Refine, e.Grade
-				cctx.ArmorLv, cctx.WeaponLv, cctx.Host = it.ArmorLv, it.WeaponLv, it.ID // the item the card is in
-				cr := script.Eval(itemScript(ci, &r.SkippedScriptEffects), cctx)
-				lenv.overLatam(ci, cd, slot, false, e.Refine, &cr)
-				effects.add(cd, ci, cctx, cr.Autobonus, slot, false, e.Refine)
-				r.noteSources("card", cr.Bonus, cd)
-				addAll(bonus, cr.Bonus)
-				addAll(extra, cr.Extra)
-				r.SkippedScriptEffects += cr.Skipped
-			}
+		for _, cd := range cards {
+			addCard(cd)
 		}
 		// Hard DEF/MDEF, weapon/equip ATK with refine (rAthena refine.yml).
 		switch {

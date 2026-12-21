@@ -33,6 +33,7 @@ func main() {
 	cat := flag.String("catalog", "data/gen/catalog.json.gz", "catalog")
 	minHits := flag.Int("min", 3, "packets a skill needs on a monster")
 	on := flag.String("on", "", "Build.Buffs keys to turn on, comma separated (proc:ev31975)")
+	traits := flag.String("traits", "", "POW,STA,WIS,SPL,CON,CRT to use when the recording has none (59,0,0,0,0,100)")
 	flag.Parse()
 	c, err := gamedata.Load(*cat)
 	if err != nil {
@@ -70,6 +71,13 @@ func main() {
 		if err != nil {
 			fmt.Printf("## %s: %v\n", filepath.Base(f), err)
 			continue
+		}
+		if *traits != "" && len(s.Traits) == 0 {
+			for i, t := range strings.Split(*traits, ",") {
+				if i < len(b.Traits) {
+					fmt.Sscan(t, &b.Traits[i])
+				}
+			}
 		}
 		for _, k := range strings.Split(*on, ",") {
 			if k != "" {
