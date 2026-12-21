@@ -6,8 +6,8 @@ Read this first when picking the work up (person or Claude session). Last update
 
 - **Live:** https://ragnarok-of-building.github.io/rob/ — the same Gio program compiled to WebAssembly, on GitHub Pages.
 - **Repo:** `ragnarok-of-building/rob` (moved from `Loonguinho/ragnarok-of-building`, then renamed; GitHub redirects the old URLs). On another clone: `git remote set-url origin https://github.com/ragnarok-of-building/rob.git`.
-- **Desktop is discontinued** (decision 2026-11-26). Work and test only the web build. The `desktop` branch is a frozen snapshot; `cmd/app`, `tools/buildexe` and `view.IconCache` still exist and can be removed when convenient. Releases, tags and `release.yml` are gone (2026-11-27).
-- **Deploys:** every push to `main` runs `.github/workflows/web.yml` → Pages. `ci.yml` runs on every push (vet desktop + wasm, tests). Both green.
+- **Desktop is discontinued** (decision 2026-11-26). Work and test only the web build. The `desktop` branch is a frozen snapshot; its code (`cmd/app`, `tools/buildexe`, `tools/appimage.sh`, `view.IconCache`) was removed from `main` on 2026-12-21. Releases, tags and `release.yml` are gone (2026-11-27).
+- **Deploys:** every push to `main` runs `.github/workflows/web.yml` → Pages. `ci.yml` runs on every push (vet native + wasm, tests; no cgo libraries needed since the desktop code left).
 - **Branches:** `main` = what's live; work goes in short branches merged by PR. `desktop` = snapshot of the discontinued program. `legacy-web` = the old HTMX server, unused. (`web`, where this migration was done, is merged and deleted.)
 - **Run locally:** `make web-serve` → http://localhost:8080. `make vet`, `make test`.
 - **Test in a browser from a script:** `tools/webtest/shot.mjs` (headless Chrome over DevTools; usage in its header). The Claude in Chrome extension is the other option when connected.
@@ -19,7 +19,7 @@ Read this first when picking the work up (person or Claude session). Last update
 4. ~~Faster start-up~~ — done 2026-11-27 (PR #7): item descriptions apart, catalog downloaded along with the program. First visit ~13.8 s → ~10.4 s, repeat ~4.7 s → ~3.6 s; see "Start-up speed".
 5. Optional: `yield()` in `Compare`, `CompareSets`, `BestSetEnchants` if they feel stuck in the browser.
 6. Optional: root address `https://ragnarok-of-building.github.io/` by renaming the repo to `ragnarok-of-building.github.io` — before announcing, since saved builds live per address (localStorage is per origin). Same for a custom domain: `ragnarok-of-building.com` was free on 2026-11-26 but is not bought (buy → DNS records → Settings → Pages → Custom domain).
-7. Optional: remove the desktop code.
+7. ~~Optional: remove the desktop code~~ — done 2026-12-21.
 
 ## Start-up speed (measured 2026-11-26; improved 2026-11-27)
 
@@ -86,8 +86,7 @@ Headless Chrome's `--virtual-time-budget` does not wait for CPU work, so screens
 ```bash
 make web          # builds dist/web: app.wasm(.gz), wasm_exec.js, index.html, icon.png, catalog.json.gz, desc-*.json.gz, icons/
 make web-serve    # builds, then serves dist/web on http://localhost:8080
-make vet          # vets desktop + GOOS=js GOARCH=wasm for internal/... and cmd/web
-make run          # the desktop program, unchanged
+make vet          # vets native + GOOS=js GOARCH=wasm for internal/... and cmd/web
 ```
 
 ## What was done
@@ -188,7 +187,7 @@ Already in place: `internal/grf` reads `data.grf` (`grf.Open`, `Archive.Find`, `
 - [x] **Licence note.** (README already says the game's data and images are © Gravity.) README/DESENVOLVIMENTO: the icons are game data © Gravity, like the catalog the repo already ships.
 - [x] **Monsters** (2026-12-03): `cmd/spriteimport` draws each catalog monster standing, facing the viewer, from its sprite (`data\sprite\몬스터\<name>.spr` + `.act`, the name from the client's `npcidentity` + `jobname`) into `web/sprites` (`index.json` has a `mob` map). `ui.Icons.Monster` shows them in the Resumo's target, the Mapa tab and the target card. Monsters the LATAM client doesn't list (training dummies, kRO-only ones) have no picture.
 - [x] **Job icons** (`JobIcon`): the party window's `data\texture\유저인터페이스\renewalparty\icon_jobs_<id>.bmp` (25×25), one per catalog class; `index.json` has a `job` map.
-- [ ] Desktop is discontinued, so its `view.IconCache` (Divine Pride) can be removed once the web uses the client icons.
+- [x] `view.IconCache` (Divine Pride, desktop only) removed with the desktop code (2026-12-21).
 
 ### Step 5 — publish (done)
 - `.github/workflows/web.yml`: on push to `main` and manual dispatch → vet (wasm) + `go test ./internal/...` → `make web` → `actions/upload-pages-artifact@v4` → `actions/deploy-pages@v4`. Runs on `main` rather than tags because the `github-pages` environment only lets the default branch deploy unless told otherwise.

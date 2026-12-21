@@ -18,10 +18,10 @@ import (
 	"ragnarok-of-building/internal/view"
 )
 
-// Icons loads item/skill/monster/class icons in the background (from the
-// icon cache, which downloads each one once) and keeps them in memory.
+// Icons loads item/skill/monster/class icons in the background (the
+// client's, served next to the page) and keeps them in memory.
 type Icons struct {
-	Get        func(ctx context.Context, rel string) ([]byte, error) // a PNG (view.IconCache.Get)
+	Get        func(ctx context.Context, rel string) ([]byte, error) // a PNG (icons.Served.Get)
 	Invalidate func()                                                // redraw when one arrives
 	// Mob draws a monster from the client's sprites (the web page); nil
 	// leaves monsters to their icons.

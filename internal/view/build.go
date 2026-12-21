@@ -376,10 +376,6 @@ func (s *Server) pickItems(slot string, card bool, idx, item, jobID int, q, l st
 	return out
 }
 
-func atoi(s string) int {
-	n, _ := strconv.Atoi(s)
-	return n
-}
 
 // skillTreeData prepares the skill window for a job (shared by /skills and /build).
 func (s *Server) skillTreeData(jobID, jobLv int, l string, levels map[int]int) map[string]any {
@@ -480,13 +476,6 @@ var bonusLabels = map[string]string{
 	"bDelayrate": "Pós-conjuração", "bHPrecovRate": "Recuperação de HP", "bSPrecovRate": "Recuperação de SP",
 	"bUseSPrate": "Consumo de SP", "bSpeedRate": "Velocidade", "bSpeedAddRate": "Velocidade",
 	"bMasteryAtk": "ATQ de maestria",
-}
-
-func bonusLabel(k string) string {
-	if s, ok := bonusLabels[k]; ok {
-		return s
-	}
-	return k
 }
 
 var raceNames = map[string]string{

@@ -66,14 +66,6 @@ func levels(n int) [][2]string {
 	return out
 }
 
-func amounts(vals ...int) [][2]string {
-	out := [][2]string{{"0", "—"}}
-	for _, v := range vals {
-		out = append(out, [2]string{fmt.Sprint(v), fmt.Sprintf("+%d", v)})
-	}
-	return out
-}
-
 // perLevel builds the script of a leveled buff from f(level).
 func perLevel(f func(lv int) string) func(int, [6]int) string {
 	return func(v int, _ [6]int) string { return f(v) }

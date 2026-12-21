@@ -195,26 +195,6 @@ func flexMap(n int, f func(i int) layout.FlexChild) []layout.FlexChild {
 	return out
 }
 
-// Bar is the HP/SP/EXP bar (.ro-bar): pct 0..100 with a centered caption.
-func Bar(gtx C, th *Theme, pct int, top, bottom color.NRGBA, caption string) D {
-	w, h := gtx.Constraints.Max.X, gtx.Dp(15)
-	r := image.Rectangle{Max: image.Pt(w, h)}
-	FillRound(gtx, r, plain(0x3d4350), 2, 2, 2, 2)
-	fw := w * min(max(pct, 0), 100) / 100
-	if fw > 0 {
-		VGradient(gtx, image.Rect(1, 1, fw-1, h-1), top, bottom, 1, 1, 1, 1)
-	}
-	Border(gtx, r, plain(0x333333), 1, 2)
-	m := op.Record(gtx.Ops)
-	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(w, h)}
-	td := B(th, caption).C(ColOnFill).Layout(g)
-	call := m.Stop()
-	st := op.Offset(image.Pt((w-td.Size.X)/2, (h-td.Size.Y)/2)).Push(gtx.Ops)
-	call.Add(gtx.Ops)
-	st.Pop()
-	return D{Size: r.Max}
-}
 
 // SlimBar is a quiet bar: label and value in text over a thin line filled
 // to pct in fill.

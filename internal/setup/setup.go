@@ -1,6 +1,6 @@
 // Package setup prepares the game data: it downloads the rAthena tables
 // (GPL-3.0, not redistributed) and builds the catalog from the player's own
-// RO LATAM client. Used by the desktop app on first run and by cmd/import.
+// RO LATAM client. Used by cmd/import.
 package setup
 
 import (
@@ -261,39 +261,6 @@ func BuildCatalog(clientDir, rathenaDir, out string, progress Progress) (*gameda
 		return nil, err
 	}
 	return c, nil
-}
-
-// IsClient reports whether dir looks like an RO client folder.
-func IsClient(dir string) bool {
-	st, err := os.Stat(filepath.Join(dir, "data.grf"))
-	return err == nil && !st.IsDir()
-}
-
-// FindClient looks for the RO LATAM client in the usual install folders.
-func FindClient() string {
-	// A folder set in RO_CLIENT (.env) wins: e.g. a copy of the client, so
-	// the installed game is never read.
-	if v := os.Getenv("RO_CLIENT"); v != "" && IsClient(v) {
-		return v
-	}
-	var cands []string
-	for _, d := range "CDEFGH" {
-		root := string(d) + `:\`
-		cands = append(cands,
-			root+`Gravity\Ragnarok`,
-			root+`Gravity\Ragnarok Online`,
-			root+`Program Files (x86)\Gravity\Ragnarok`,
-			root+`Program Files\Gravity\Ragnarok`,
-			root+`Ragnarok`,
-			root+`Games\Ragnarok`,
-		)
-	}
-	for _, c := range cands {
-		if IsClient(c) {
-			return c
-		}
-	}
-	return ""
 }
 
 // UISounds are the client sounds the interface plays, by the name the site

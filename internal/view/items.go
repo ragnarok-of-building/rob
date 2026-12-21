@@ -29,12 +29,6 @@ func viewItem(it *gamedata.Item, l string) itemView {
 		Loc: strings.Join(it.Locations, ","), Type: it.Type, MVP: it.MVPCard}
 }
 
-// itemTypes are the item database filters (value, label).
-var itemTypes = [][2]string{
-	{"", "Todos"}, {"weapon", "Armas"}, {"armor", "Armaduras e acessórios"}, {"head", "Chapéus"},
-	{"costume", "Visuais"}, {"card", "Cartas"}, {"shadow", "Equip. sombrios"}, {"other", "Outros"},
-}
-
 func matchType(it *gamedata.Item, typ string) bool {
 	isHead := it.Type == "Armor" && (it.HasLocation("Head_Top") || it.HasLocation("Head_Mid") || it.HasLocation("Head_Low"))
 	isCostume := it.Type == "Armor" && !isHead && (it.HasLocation("Costume_Head_Top") || it.HasLocation("Costume_Head_Mid") ||

@@ -121,15 +121,11 @@ func (e *PartialError) Error() string {
 	return fmt.Sprintf("lua51: stopped at pc %d: unsupported opcode %d", e.PC, e.Op)
 }
 
-// Run executes the main chunk and returns the resulting globals.
-// Only table-building opcodes are supported; anything else is an error,
-// so a changed file format fails loudly instead of producing bad data.
-func Run(p *Proto) (map[string]Value, error) {
-	return RunEnv(p, map[string]Value{})
-}
-
-// RunEnv executes the chunk against an existing globals map, so files that
-// reference tables defined by earlier files (e.g. SKID, JOBID) resolve.
+// RunEnv executes the main chunk against an existing globals map, so files
+// that reference tables defined by earlier files (e.g. SKID, JOBID)
+// resolve, and returns the resulting globals. Only table-building opcodes
+// are supported; anything else is an error, so a changed file format fails
+// loudly instead of producing bad data.
 func RunEnv(p *Proto, globals map[string]Value) (map[string]Value, error) {
 	reg := make([]Value, 256)
 	rk := func(x uint32) Value {

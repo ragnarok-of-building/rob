@@ -205,24 +205,6 @@ func (d *Desk) Toggle(w *Window) {
 	}
 }
 
-// ShowAll opens every window (except NoShowAll ones).
-func (d *Desk) ShowAll() {
-	for _, w := range d.Windows {
-		if !w.NoShowAll && w.parent == nil {
-			w.Open = true
-		}
-	}
-	d.changed = true
-}
-
-// ResetLayout forgets the floating positions (they cascade again).
-func (d *Desk) ResetLayout() {
-	for _, w := range d.Windows {
-		w.Placed = false
-	}
-	d.changed = true
-}
-
 // Layout draws the backdrop and the windows, then popups and the tooltip.
 func (d *Desk) Layout(gtx C, th *Theme) D {
 	deskFrame++
