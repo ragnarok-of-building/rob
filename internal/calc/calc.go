@@ -275,6 +275,7 @@ func Normalize(b *Build, c *gamedata.Catalog) (notes []string) {
 		}
 	}
 	sideAccessories(b, c)
+	spreadCostumes(b, c)
 	for slot, e := range b.Equip {
 		it := c.Items[e.Item]
 		if !slices.Contains(Slots, slot) || it == nil || !Fits(it, slot) {
@@ -559,6 +560,25 @@ func Fits(it *gamedata.Item, slot string) bool {
 		}
 	}
 	return false
+}
+
+// spreadCostumes puts a costume that covers several head slots in each of
+// them, so each can hold its own stone: builds saved before the equipment
+// window did it have it in one. A slot with another costume keeps it.
+func spreadCostumes(b *Build, c *gamedata.Catalog) {
+	heads := []string{CosTop, CosMid, CosLow}
+	for _, slot := range heads {
+		id := b.Equip[slot].Item
+		it := c.Items[id]
+		if it == nil || !multiHead(it) || !Fits(it, slot) {
+			continue
+		}
+		for _, h := range heads {
+			if b.Equip[h].Item == 0 && Fits(it, h) {
+				b.Equip[h] = Equip{Item: id}
+			}
+		}
+	}
 }
 
 // CardFits reports whether a card can be compounded on an item in a slot.

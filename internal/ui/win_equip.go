@@ -380,7 +380,7 @@ func (a *App) slotBody(gtx C) D {
 			a.showPicker()
 		}
 		if s.cardDel[i].Clicked(gtx) {
-			setBuild(edit.EditLinked(b, s.key, func(e *calc.Equip) { e.Cards[i] = 0 }))
+			setBuild(edit.SetCard(b, s.key, i, 0))
 		}
 	}
 	for i := range s.optDel {
@@ -935,7 +935,7 @@ func (a *App) pick(id int) {
 	b := a.editBuild()
 	if s.card >= 0 {
 		k := s.card
-		a.editSet(edit.EditLinked(b, s.key, func(e *calc.Equip) { e.Cards[k] = id }))
+		a.editSet(edit.SetCard(b, s.key, k, id))
 		a.Say(a.T("Carta aplicada."), false)
 		s.card, s.bestOn = -1, false
 	} else if s.bestOn && id == b.Equip[s.key].Item {

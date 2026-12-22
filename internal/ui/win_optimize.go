@@ -241,8 +241,7 @@ func (a *App) optBuild(o view.OptOption) (calc.Build, string) {
 	case "buff":
 		return a.V.WithBuff(b, o.Buff, o.BuffState, o.BuffValue), a.T("Buff ligado.")
 	}
-	idx, id := o.Index, o.Item.ID
-	return edit.EditLinked(b, o.Slot, func(e *calc.Equip) { e.Cards[idx] = id }), a.T("Carta aplicada.")
+	return edit.SetCard(b, o.Slot, o.Index, o.Item.ID), a.T("Carta aplicada.")
 }
 
 // applyOpt puts a suggestion in the build and optimizes again.

@@ -9,10 +9,11 @@ import (
 	"sync"
 
 	"ragnarok-of-building/internal/calc"
+	"ragnarok-of-building/internal/edit"
 )
 
 // swapItem returns b with item id put in slot, as the equipment window would:
-// a headgear takes every head slot it covers, a two-handed weapon drops the
+// a headgear or costume takes every head slot it covers, a two-handed weapon drops the
 // shield (and a shield drops a two-handed weapon), and refine, grade, cards
 // and enchants carry over where the new item takes them. With card >= 0 it
 // is a card/enchant put in that position of the slot's item instead.
@@ -30,19 +31,7 @@ func (s *Server) swapItem(b calc.Build, slot string, id, card int) calc.Build {
 	nb.Atk.States = maps.Clone(b.Atk.States)
 	cur := b.Equip[slot]
 	if card >= 0 && card < 4 {
-		heads := []string{slot}
-		if strings.HasPrefix(slot, "Head_") {
-			for _, h := range []string{calc.HeadTop, calc.HeadMid, calc.HeadLow} {
-				if h != slot && b.Equip[h].Item == cur.Item {
-					heads = append(heads, h)
-				}
-			}
-		}
-		for _, h := range heads {
-			e := nb.Equip[h]
-			e.Cards[card] = id
-			nb.Equip[h] = e
-		}
+		nb = edit.SetCard(nb, slot, card, id)
 		calc.Normalize(&nb, c)
 		return nb
 	}
@@ -66,14 +55,17 @@ func (s *Server) swapItem(b calc.Build, slot string, id, card int) calc.Build {
 	}
 	// The old item leaves every slot it held; the new one takes its slots.
 	targets := []string{slot}
-	if strings.HasPrefix(slot, "Head_") {
-		for k, v := range b.Equip {
-			if strings.HasPrefix(k, "Head_") && v.Item == cur.Item && cur.Item != 0 {
-				delete(nb.Equip, k)
+	if heads := edit.HeadGroup(slot); heads != nil {
+		leave := func(item int) {
+			for _, h := range heads {
+				if item != 0 && nb.Equip[h].Item == item {
+					delete(nb.Equip, h)
+				}
 			}
 		}
+		leave(cur.Item)
 		targets = nil
-		for _, h := range []string{calc.HeadTop, calc.HeadMid, calc.HeadLow} {
+		for _, h := range heads {
 			if it.HasLocation(h) {
 				targets = append(targets, h)
 			}
@@ -82,13 +74,7 @@ func (s *Server) swapItem(b calc.Build, slot string, id, card int) calc.Build {
 			targets = []string{slot}
 		}
 		for _, h := range targets { // anything left in a slot the new one covers goes
-			if old := nb.Equip[h]; old.Item != 0 {
-				for k, v := range nb.Equip {
-					if strings.HasPrefix(k, "Head_") && v.Item == old.Item {
-						delete(nb.Equip, k)
-					}
-				}
-			}
+			leave(nb.Equip[h].Item)
 		}
 	}
 	for _, t := range targets {
