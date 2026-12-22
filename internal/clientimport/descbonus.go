@@ -7,6 +7,8 @@ package clientimport
 //	ATQ +10.                       -> bonus bBaseAtk,10;
 //	A cada 2 refinos: ATQ +10.     -> bonus bBaseAtk,10*(getrefine()/2);
 //	Refino +9 ou mais: ...         -> if (getrefine() >= 9) { ... }
+//	Grau D ou mais: ...            -> if (getenchantgrade() >= ENCHANTGRADE_D) { ... }
+//	A cada 10 de FOR base: ...     -> ...*(readparam(bStr)/10)
 //	A cada 10 níveis de base até o 200: ...
 //	Conjunto [Item]: ...           -> an item combo
 //
@@ -116,22 +118,37 @@ func setWithHost(c *gamedata.Catalog, set DescCombo) bool {
 var (
 	reColor  = regexp.MustCompile(`\^[0-9a-fA-F]{6}`)
 	reTags   = regexp.MustCompile(`<[^>]+>`)
-	reValue  = regexp.MustCompile(`^(.*?)\s*([+-]\s?\d+(?:[.,]\d+)?)\s*(%|segundos?|s)?\.?$`)
-	reEach   = regexp.MustCompile(`(?i)^a cada (\d+) refinos?(?: d[oa] [^:]+)?:?$`)
-	reRefine = regexp.MustCompile(`(?i)^refino \+(\d+) ou mais:?$`)
+	reValue  = regexp.MustCompile(`^(.*?)\s*([+-]\s?(?:\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?))\s*(%|segundos?|s)?\.?$`)
+	reEach   = regexp.MustCompile(`(?i)^a cada (?:(\d+) )?refinos?(?: d[oa] [^:]+)?:?$`)
+	reGrade  = regexp.MustCompile(`(?i)^grau ([A-D]) ou mais:?$`)
+	reStat   = regexp.MustCompile(`(?i)^(?:a )?cada (\d+) de (FOR|AGI|VIT|INT|DES|SOR) base:?$`)
+	reMinLv  = regexp.MustCompile(`(?i)^n(?:[ií]vel|v\.) de base (\d+) ou mais:?$|^n(?:[ií]vel|v\.) base (\d+) ou mais:?$`)
+	reMinSt  = regexp.MustCompile(`(?i)^(FOR|AGI|VIT|INT|DES|SOR) base (\d+) ou mais:?$`)
+	reEachLv = regexp.MustCompile(`(?i)^a cada n[ií]vel de base:?$`)
+	reEachSk = regexp.MustCompile(`(?i)^a cada (?:(\d+) )?n[ií]ve(?:l|is) (?:aprendidos? )?d[eao] \[([^\]]+)\](?: ou \[([^\]]+)\])?:?$`)
+	reMinSk  = regexp.MustCompile(`(?i)^ao aprender \[([^\]]+)\] nv\.? ?(\d+):?$`)
+	// Headers of procs, timed effects and counts of things this reader does
+	// not know: their lines are not permanent bonuses.
+	reUnread = regexp.MustCompile(`(?i)^(?:efeito|ao .+|por \d+ .+|(?:a )?cada .+|a partir d.+):$`)
+	reEffect = regexp.MustCompile(`(?i)ativar (?:um |o )?(?:efeito (?:de )?)?\[([^\]]+)\]`)
+	// A set with no "Conjunto" line: its first piece alone in brackets.
+	reSetPiece = regexp.MustCompile(`(?i)^\[([^\]]+)\](?: ou)?$`)
+	reCooldown = regexp.MustCompile(`(?i)^recarga d[eao]s? (\[[^\]]+\](?:(?:, | e )\[[^\]]+\])*) (-\s?\d+(?:,\d+)?) ?(?:s|segundos?)$`)
+	reRefine   = regexp.MustCompile(`(?i)^refino \+(\d+) ou mais:?$`)
 	// A set's lines on the weapon: "Arma com refino +10 ou mais:", "Arma Grau C ou mais:".
 	reWRefine = regexp.MustCompile(`(?i)^arma com refino \+(\d+) ou mais:?$`)
 	reWGrade  = regexp.MustCompile(`(?i)^arma (?:com )?grau ([A-D]) ou mais:?$`)
-	reBaseLv  = regexp.MustCompile(`(?i)^a cada (\d+) n[ií]veis de base(?: at[eé] o (?:n[ií]vel )?(\d+))?:?$`)
+	reBaseLv  = regexp.MustCompile(`(?i)^a cada (\d+) n[ií]veis de base(?: \(?at[eé] o (?:n[ií]vel )?(\d+)\)?)?:?$`)
 	reIgnore  = regexp.MustCompile(`(?i)^ignora (\d+)% da (DEF e DEFM|DEFM|DEF)(?: d[aeo]s?)? (.+?)(?: adicional)?\.?$`)
 	// "Dano de [A]", "Dano de [A] e [B]", "Dano das habilidades [A], [B] e [C]".
 	reSkill = regexp.MustCompile(`(?i)^dano (?:de|da habilidade|das habilidades) (\[[^\]]+\](?:(?:, | e )\[[^\]]+\])*)$`)
 	// "Ao usar [A] (ou [B]), P% de chance de autoconjurar [C] nv.N (no alvo)".
-	reAutoOn  = regexp.MustCompile(`(?i)^ao usar (.+?),?\s*(?:(\d+)% (?:de )?chance de )?autoconjura(?:r)? \[([^\]]+)\] nv\.?\s*(\d+)(.*)$`)
-	reAgainst = regexp.MustCompile(`(?i)^dano (f[ií]sico e m[aá]gico|f[ií]sico|m[aá]gico) contra (.+)$`)
-	reMagEle  = regexp.MustCompile(`(?i)^dano m[aá]gico de propriedade (\S+)$`)
-	reResist  = regexp.MustCompile(`(?i)^resist[eê]ncia a (?:danos de )?(propriedade|ra[cç]a) (.+)$`)
-	reSlots   = regexp.MustCompile(`\s*\[\d\]\s*$`)
+	reAutoOn    = regexp.MustCompile(`(?i)^ao usar (.+?),?\s*(?:(\d+)% (?:de )?chance de )?autoconjura(?:r)? \[([^\]]+)\] nv\.?\s*(\d+)(.*)$`)
+	reAgainst   = regexp.MustCompile(`(?i)^dano (f[ií]sico e m[aá]gico|f[ií]sico|m[aá]gico) contra (.+)$`)
+	reMagEle    = regexp.MustCompile(`(?i)^dano m[aá]gico de propriedade (\S+)$`)
+	reResist    = regexp.MustCompile(`(?i)^resist[eê]ncia (?:a|à|às) (?:danos de )?(propriedade|ra[cç]as?) (.+)$`)
+	reThousands = regexp.MustCompile(`^[+-]\d{1,3}(?:\.\d{3})+$`)
+	reSlots     = regexp.MustCompile(`\s*\[\d\]\s*$`)
 )
 
 // Fixed phrases (lowercase). Values are [flat, percent] bonus names; "" =
@@ -143,7 +160,8 @@ var descFixed = map[string][2]string{
 	"con": {"bCon", ""}, "crv": {"bCrt", ""}, "todos os atributos de traço": {"bAllTraitStats", ""},
 	"atq": {"bBaseAtk", "bAtkRate"}, "atqm": {"bMatk", "bMatkRate"},
 	"p.atq": {"bPAtk", ""}, "s.atqm": {"bSMatk", ""}, "t.crít": {"bCRate", ""},
-	"res": {"bRes", ""}, "mres": {"bMRes", ""},
+	"res": {"bRes", ""}, "mres": {"bMRes", ""}, "ten": {"bRes", ""}, "tenm": {"bMRes", ""},
+	"c.mais": {"bHPlus", ""}, "todos os talentos": {"bAllTraitStats", ""},
 	"def": {"bDef", ""}, "defm": {"bMdef", ""},
 	"hp": {"bMaxHP", "bMaxHPrate"}, "hp máx.": {"bMaxHP", "bMaxHPrate"}, "hp máximo": {"bMaxHP", "bMaxHPrate"},
 	"sp": {"bMaxSP", "bMaxSPrate"}, "sp máx.": {"bMaxSP", "bMaxSPrate"}, "sp máximo": {"bMaxSP", "bMaxSPrate"},
@@ -241,13 +259,22 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 		mult    string  // "*(getrefine()/2)"
 		cond    string  // "getrefine() >= 9"
 		pre     string  // statements before (base level cap)
+		grade   string  // "D": from "Grau D ou mais:" to the block's end
 		skip    bool    // event text, other items' refine
+		unread  bool    // under a header not understood ("Por 10 segundos:")
 		combo   [][]int // groups of alternatives ("A ou B")
 		inCombo bool
 		altNext bool // the previous name ended in "ou"
 	}
 	var out strings.Builder
 	var cur block
+	fresh := false               // right after a separator
+	effects := map[string]bool{} // what the item's procs turn on
+	for _, raw := range desc {
+		for _, m := range reEffect.FindAllStringSubmatch(reColor.ReplaceAllString(raw, ""), -1) {
+			effects[strings.ToLower(m[1])] = true
+		}
+	}
 	var comboBody strings.Builder
 	flushCombo := func() {
 		if len(cur.combo) > 0 && comboBody.Len() > 0 {
@@ -259,7 +286,7 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 		comboBody.Reset()
 	}
 	emit := func(stmt string) {
-		if cur.skip {
+		if cur.skip || cur.unread {
 			return
 		}
 		if cur.pre != "" {
@@ -267,6 +294,9 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 		}
 		if cur.cond != "" {
 			stmt = "if (" + cur.cond + ") { " + stmt + " }"
+		}
+		if cur.grade != "" {
+			stmt = "if (getenchantgrade() >= ENCHANTGRADE_" + cur.grade + ") { " + stmt + " }"
 		}
 		if cur.inCombo {
 			comboBody.WriteString(stmt + "\n")
@@ -283,7 +313,7 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 			continue
 		case strings.HasPrefix(line, "---"):
 			flushCombo()
-			cur = block{}
+			cur, fresh = block{}, true
 			continue
 		case strings.HasPrefix(low, "tipo:"), strings.HasPrefix(low, "peso:"), strings.HasPrefix(low, "nível necessário"),
 			strings.HasPrefix(low, "classes:"), strings.HasPrefix(low, "equipa em"), strings.HasPrefix(low, "def:"),
@@ -298,8 +328,57 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 			cur = block{inCombo: true}
 			continue
 		}
+		if m := reSetPiece.FindStringSubmatch(line); m != nil && fresh && !cur.inCombo && len(names[strings.ToLower(strings.TrimSpace(m[1]))]) > 0 {
+			cur = block{inCombo: true}
+		}
+		fresh = false
+		if strings.HasSuffix(line, ":") {
+			cur.unread = false // a new header
+		}
+		if m := reMinLv.FindStringSubmatch(line); m != nil {
+			cur.cond, cur.mult, cur.pre = "BaseLevel >= "+m[1]+m[2], "", ""
+			continue
+		}
+		if m := reMinSt.FindStringSubmatch(line); m != nil {
+			cur.cond, cur.mult, cur.pre = "readparam("+descFixed[strings.ToLower(m[1])][0]+") >= "+m[2], "", ""
+			continue
+		}
+		if m := reEachSk.FindStringSubmatch(line); m != nil && skills[strings.ToLower(m[2])] != "" {
+			lv := "getskilllv(\"" + skills[strings.ToLower(m[2])] + "\")"
+			if b := skills[strings.ToLower(m[3])]; b != "" { // a Bard's or a Dancer's
+				lv = "(" + lv + "+getskilllv(\"" + b + "\"))"
+			}
+			if m[1] != "" {
+				lv = "(" + lv + "/" + m[1] + ")"
+			}
+			cur.mult, cur.cond, cur.pre = "*"+lv, "", ""
+			continue
+		}
+		if m := reMinSk.FindStringSubmatch(line); m != nil && skills[strings.ToLower(m[1])] != "" {
+			cur.cond, cur.mult, cur.pre = "getskilllv(\""+skills[strings.ToLower(m[1])]+"\") >= "+m[2], "", ""
+			continue
+		}
+		if reEachLv.MatchString(line) {
+			cur.mult, cur.cond, cur.pre = "*BaseLevel", "", ""
+			continue
+		}
+		if m := reGrade.FindStringSubmatch(line); m != nil {
+			if cur.inCombo { // whose grade it is, the text does not say
+				cur.skip = true
+				continue
+			}
+			cur = block{grade: strings.ToUpper(m[1]), skip: cur.skip}
+			continue
+		}
+		if m := reStat.FindStringSubmatch(line); m != nil {
+			cur.mult, cur.cond, cur.pre = "*(readparam("+descFixed[strings.ToLower(m[2])][0]+")/"+m[1]+")", "", ""
+			continue
+		}
 		if m := reEach.FindStringSubmatch(line); m != nil {
 			cur.mult, cur.cond, cur.pre = "*(getrefine()/"+m[1]+")", "", ""
+			if m[1] == "" { // "A cada refino:"
+				cur.mult = "*getrefine()"
+			}
 			if strings.Contains(low, " do ") || strings.Contains(low, " da ") {
 				cur.skip = true // another item's refine (combo pieces)
 			}
@@ -332,6 +411,11 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 			cur.skip = true
 			continue
 		}
+		// "Eternidade:" too, after "5% de chance de ativar [Eternidade]".
+		if reUnread.MatchString(line) || effects[strings.TrimSuffix(low, ":")] && strings.HasSuffix(low, ":") {
+			cur.unread = true
+			continue
+		}
 		// A proc line ("3% de chance de ...") is the set's text, not a piece;
 		// an autocast on a skill is read below.
 		isProc := strings.Contains(low, "chance")
@@ -358,9 +442,10 @@ func DescScript(self int, desc []string, names map[string][]int, skills map[stri
 			continue
 		}
 		for _, sent := range splitSentences(line) {
-			if st, ok := descStatement(sent, cur.mult, skills); ok {
+			if st, ok := descStatement(sent, cur.mult, skills); ok && !cur.unread {
 				emit(st)
-			} else if !cur.skip && strings.ContainsAny(sent, "+-%") {
+			} else if !cur.skip && !(cur.inCombo && cur.unread) && strings.ContainsAny(sent, "+-%") {
+				// (a set's unread step says nothing of the item's own lines)
 				skipped++
 			}
 		}
@@ -414,8 +499,11 @@ func EventScript(desc []string, skills map[string]string) string {
 }
 
 func splitSentences(line string) []string {
+	// "HP máx. +10%" is one sentence: its value follows the abbreviation.
+	line = strings.NewReplacer("máx. +", "máx.\x00+", "máx. -", "máx.\x00-").Replace(line)
 	var out []string
 	for _, s := range strings.SplitAfter(line, ". ") {
+		s = strings.ReplaceAll(s, "\x00", " ")
 		if s = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), ".")); s != "" {
 			out = append(out, s)
 		}
@@ -452,11 +540,21 @@ func descStatement(sent, mult string, skills map[string]string) (string, bool) {
 	if t, ok := strings.CutSuffix(strings.TrimSuffix(sent, "."), " adicional"); ok {
 		sent = t
 	}
+	if m := reCooldown.FindStringSubmatch(sent); m != nil {
+		sec, err := strconv.ParseFloat(strings.NewReplacer(" ", "", ",", ".").Replace(m[2]), 64)
+		if err != nil {
+			return "", false
+		}
+		return eachSkill(m[1], skills, fmt.Sprintf("bonus2 bSkillCooldown,\"%%s\",%d%s;", int(sec*1000), mult))
+	}
 	m := reValue.FindStringSubmatch(sent)
 	if m == nil {
 		return "", false
 	}
 	phrase := strings.ToLower(strings.TrimSpace(m[1]))
+	if phrase == "dano físico e mágico" {
+		phrase = "dano físico e dano mágico"
+	}
 	// "POD e P.ATQ +5": two fixed phrases with one value.
 	if a, b, ok := strings.Cut(phrase, " e "); ok {
 		if _, okA := descFixed[a]; okA {
@@ -470,7 +568,11 @@ func descStatement(sent, mult string, skills map[string]string) (string, bool) {
 			}
 		}
 	}
-	num, err := strconv.ParseFloat(strings.ReplaceAll(strings.ReplaceAll(m[2], " ", ""), ",", "."), 64)
+	val0 := strings.ReplaceAll(m[2], " ", "")
+	if reThousands.MatchString(val0) { // "+2.000"
+		val0 = strings.ReplaceAll(val0, ".", "")
+	}
+	num, err := strconv.ParseFloat(strings.ReplaceAll(val0, ",", "."), 64)
 	if err != nil {
 		return "", false
 	}
@@ -503,15 +605,7 @@ func descStatement(sent, mult string, skills map[string]string) (string, bool) {
 		return "", false
 	}
 	if s := reSkill.FindStringSubmatch(phrase); s != nil {
-		var out []string
-		for _, n := range reBracket.FindAllStringSubmatch(s[1], -1) {
-			code := skills[strings.ToLower(strings.TrimSpace(n[1]))]
-			if code == "" {
-				return "", false
-			}
-			out = append(out, fmt.Sprintf("bonus2 bSkillAtk,\"%s\",%s;", code, val))
-		}
-		return strings.Join(out, " "), true
+		return eachSkill(s[1], skills, "bonus2 bSkillAtk,\"%s\","+val+";")
 	}
 	if s := reMagEle.FindStringSubmatch(phrase); s != nil {
 		if e := descEle[s[1]]; e != "" {
@@ -562,6 +656,20 @@ func descStatement(sent, mult string, skills map[string]string) (string, bool) {
 		return strings.TrimSpace(b.String()), true
 	}
 	return "", false
+}
+
+// eachSkill writes stmt (with %s for the skill's code) once for each skill
+// in "[A], [B] e [C]"; false when one of them is unknown.
+func eachSkill(list string, skills map[string]string, stmt string) (string, bool) {
+	var out []string
+	for _, n := range reBracket.FindAllStringSubmatch(list, -1) {
+		code := skills[strings.ToLower(strings.TrimSpace(n[1]))]
+		if code == "" {
+			return "", false
+		}
+		out = append(out, fmt.Sprintf(stmt, code))
+	}
+	return strings.Join(out, " "), true
 }
 
 // autoOnSkill translates "Ao usar [A] (ou [B]) autoconjura [C] nv.N" and

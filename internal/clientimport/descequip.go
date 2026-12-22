@@ -2,6 +2,7 @@ package clientimport
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -122,7 +123,16 @@ func DescEquip(c *gamedata.Catalog) int {
 		}
 		it.Type, it.SubType, it.Locations = k.typ, k.sub, locs
 		it.Refineable = true
+		set := false
 		for _, l := range lines {
+			switch {
+			case strings.HasPrefix(l, "---"):
+				set = false
+			case strings.HasPrefix(l, "Conjunto"):
+				set = true
+			case !set && reGrade.MatchString(l): // "Grau D ou mais:"
+				it.Gradable = true
+			}
 			num := func(re *regexp.Regexp) int {
 				if m := re.FindStringSubmatch(l); m != nil {
 					v, _ := strconv.Atoi(m[1])
@@ -155,7 +165,67 @@ func DescEquip(c *gamedata.Catalog) int {
 		it.DescEquip = true
 		n++
 	}
+	descClasses(c)
 	return n
+}
+
+// descClasses gives the gear DescEquip typed the class limit its "Classes:"
+// line states ("Cardeais e evoluções"): the one most of rAthena's items with
+// the same line have (the wider one on a tie). A line no other item has, or
+// one for everyone, sets no limit.
+func descClasses(c *gamedata.Catalog) {
+	line := func(it *gamedata.Item) string {
+		for _, l := range it.Desc["pt"] {
+			l = strings.ToLower(strings.TrimSpace(descColor.ReplaceAllString(l, "")))
+			if v, ok := strings.CutPrefix(l, "classes:"); ok {
+				v = strings.TrimSpace(v)
+				if v == "arcebispo e evoluções" { // so written on Báculo Dínamo
+					v = "arcebispos e evoluções"
+				}
+				return v
+			}
+		}
+		return ""
+	}
+	type limit struct {
+		jobs, classes []string
+		n             int
+	}
+	known := map[string]map[string]*limit{}
+	for _, it := range c.Items {
+		if it.DescEquip || it.Type != "Weapon" && it.Type != "Armor" || len(it.EquipJobs) == 0 {
+			continue
+		}
+		l := line(it)
+		if l == "" || strings.HasPrefix(l, "todas") {
+			continue
+		}
+		jobs, classes := slices.Sorted(slices.Values(it.EquipJobs)), slices.Sorted(slices.Values(it.EquipClasses))
+		k := strings.Join(jobs, " ") + "/" + strings.Join(classes, " ")
+		if known[l] == nil {
+			known[l] = map[string]*limit{}
+		}
+		if known[l][k] == nil {
+			known[l][k] = &limit{jobs: jobs, classes: classes}
+		}
+		known[l][k].n++
+	}
+	for _, it := range c.Items {
+		if !it.DescEquip {
+			continue
+		}
+		var best *limit
+		bestKey := ""
+		for k, l := range known[line(it)] {
+			// Shorter key on a tie: no class tier asked for.
+			if best == nil || l.n > best.n || l.n == best.n && (len(k) < len(bestKey) || len(k) == len(bestKey) && k < bestKey) {
+				best, bestKey = l, k
+			}
+		}
+		if best != nil {
+			it.EquipJobs, it.EquipClasses = best.jobs, best.classes
+		}
+	}
 }
 
 func isBox(it *gamedata.Item) bool {

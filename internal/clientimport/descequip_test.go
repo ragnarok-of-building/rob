@@ -35,3 +35,23 @@ func TestDescEquip(t *testing.T) {
 		t.Error("boxes and rAthena items must stay as they are")
 	}
 }
+
+// TestDescClassesAndGrade: Luz Divina takes the limit of the other items for
+// "Cardeais e evoluções", and its grades can be picked.
+func TestDescClassesAndGrade(t *testing.T) {
+	desc := func(l ...string) gamedata.Lines { return gamedata.Lines{"pt": l} }
+	c := &gamedata.Catalog{Items: map[int]*gamedata.Item{
+		550247: {ID: 550247, Desc: desc("Grau D ou mais:", "HP máx. +10%.", "---", "Tipo: Cajado", "Classes: ^777777Cardeais e evoluções^000000")},
+		1:      {ID: 1, Type: "Weapon", EquipJobs: []string{"Priest"}, EquipClasses: []string{"Fourth"}, Desc: desc("Classes: Cardeais e evoluções")},
+		2:      {ID: 2, Type: "Weapon", EquipJobs: []string{"Priest"}, EquipClasses: []string{"Fourth"}, Desc: desc("Classes: Cardeais e evoluções")},
+		3:      {ID: 3, Type: "Weapon", EquipJobs: []string{"Acolyte"}, Desc: desc("Classes: Cardeais e evoluções")},
+		4:      {ID: 4, Desc: desc("Conjunto", "Carta X", "Grau C ou mais:", "ATQ +1.", "---", "Tipo: Capa", "Classes: Todas")},
+	}}
+	DescEquip(c)
+	if it := c.Items[550247]; !it.Gradable || !slices.Equal(it.EquipJobs, []string{"Priest"}) || !slices.Equal(it.EquipClasses, []string{"Fourth"}) {
+		t.Errorf("staff: %+v", it)
+	}
+	if it := c.Items[4]; it.Gradable || it.EquipJobs != nil {
+		t.Errorf("cape for everyone: %+v", it)
+	}
+}
