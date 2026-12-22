@@ -31,6 +31,26 @@ func TestEditLinked(t *testing.T) {
 	}
 }
 
+// TestSetCard: a headgear's slots share their cards; a costume's hold a
+// stone each, and only a stone sitting in all of them leaves them all.
+func TestSetCard(t *testing.T) {
+	b := calc.Build{Equip: map[string]calc.Equip{calc.CosTop: {Item: 9}, calc.CosMid: {Item: 9}, calc.HeadTop: {Item: 8}, calc.HeadMid: {Item: 8}}}
+	nb := SetCard(SetCard(SetCard(b, calc.CosTop, 0, 1), calc.CosMid, 0, 2), calc.HeadTop, 0, 3)
+	for slot, want := range map[string]int{calc.CosTop: 1, calc.CosMid: 2, calc.HeadTop: 3, calc.HeadMid: 3} {
+		if got := nb.Equip[slot].Cards[0]; got != want {
+			t.Errorf("%s holds %d, want %d", slot, got, want)
+		}
+	}
+	if nb = SetCard(nb, calc.CosMid, 0, 0); nb.Equip[calc.CosTop].Cards[0] != 1 || nb.Equip[calc.CosMid].Cards[0] != 0 {
+		t.Errorf("removing the middle stone: %v", nb.Equip)
+	}
+	b.Equip[calc.CosTop] = calc.Equip{Item: 9, Cards: [4]int{7}}
+	b.Equip[calc.CosMid] = calc.Equip{Item: 9, Cards: [4]int{7}}
+	if nb = SetCard(b, calc.CosTop, 0, 0); nb.Equip[calc.CosMid].Cards[0] != 0 {
+		t.Error("a stone in every slot should leave them all")
+	}
+}
+
 func TestExclusiveBuffs(t *testing.T) {
 	g := []string{"use:645", "use:656", "use:657"}
 	b := SetBuff(calc.Build{}, "use:645", 1, g)

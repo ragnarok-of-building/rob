@@ -65,12 +65,34 @@ func Unequip(b calc.Build, slot string) calc.Build {
 }
 
 // EditLinked applies fn to the slot's equipment and its linked head slots
-// (refine, grade, cards and random options stay in sync).
+// (refine, grade and random options stay in sync; cards: SetCard).
 func EditLinked(b calc.Build, slot string, fn func(*calc.Equip)) calc.Build {
 	b = clone(b)
 	for _, k := range Linked(b, slot) {
 		e := b.Equip[k]
 		fn(&e)
+		b.Equip[k] = e
+	}
+	return b
+}
+
+// SetCard puts card id (0: none) at position idx of the slot's item. A
+// headgear's linked slots hold the same cards; a costume's hold one enchant
+// stone each (Topo, Meio, Baixo), so only this slot's changes. An older
+// stone that names no slot may sit in all of them: replaced here, it leaves
+// the others too.
+func SetCard(b calc.Build, slot string, idx, id int) calc.Build {
+	old := b.Equip[slot].Cards[idx]
+	costume := calc.IsCostume(slot)
+	b = clone(b)
+	for _, k := range Linked(b, slot) {
+		e := b.Equip[k]
+		switch {
+		case k == slot || !costume:
+			e.Cards[idx] = id
+		case old != 0 && e.Cards[idx] == old:
+			e.Cards[idx] = 0
+		}
 		b.Equip[k] = e
 	}
 	return b
