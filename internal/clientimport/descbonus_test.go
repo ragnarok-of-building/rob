@@ -198,3 +198,87 @@ func TestSnowmanEvent(t *testing.T) {
 		t.Errorf("bonus %v extra %v", r.Bonus, r.Extra)
 	}
 }
+
+// TestDescGradesAndSets: Casaco de Wolfchev (client of 2026-12-21): grades,
+// "HP e SP máx.", a refine step inside a grade, and sets with no "Conjunto".
+func TestDescGradesAndSets(t *testing.T) {
+	desc := strings.Split(`Todos os atributos +5.
+A cada refino:
+C.MAIS +1.
+Refino +11 ou mais:
+Dano físico e mágico +7%.
+Recarga de [Vulcão de Flechas] -9 segundos.
+--------------------------
+Grau D ou mais:
+Todos os talentos +5.
+Grau C ou mais:
+HP e SP máx. +10%.
+Grau A ou mais:
+A cada 3 refinos:
+P.ATQ +2.
+--------------------------
+Efeito:
+INT +70.
+Nível de base 200 ou mais:
+DEF +7.
+--------------------------
+[Carta A] ou
+[Carta B]
+SP máx. +2.000.
+Resistência à propriedade Neutro +20%.
+A cada 10 de FOR base:
+POD +1.
+--------------------------
+Tipo: Capa`, "\n")
+	s, combos, skipped := DescScript(1, desc, map[string][]int{"carta a": {2}, "carta b": {3}}, map[string]string{"vulcão de flechas": "CG_ARROWVULCAN"})
+	at := func(refine, grade, lv int) script.Result {
+		return script.Eval(s, script.Context{Refine: refine, Grade: grade, BaseLv: lv})
+	}
+	r := at(11, 0, 199)
+	if r.Bonus["bAllTraitStats"] != 0 || r.Bonus["bMaxHPrate"] != 0 || r.Bonus["bPAtk"] != 0 || r.Bonus["bInt"] != 0 || r.Bonus["bDef"] != 0 {
+		t.Errorf("no grade, proc or level: %v", r.Bonus)
+	}
+	if r.Bonus["bHPlus"] != 11 || r.Bonus["bAtkRate"] != 7 || r.Bonus["bMatkRate"] != 7 || r.Extra["bSkillCooldown CG_ARROWVULCAN"] != -9000 {
+		t.Errorf("+11: %v %v", r.Bonus, r.Extra)
+	}
+	r = at(11, 2, 200)
+	if r.Bonus["bAllTraitStats"] != 5 || r.Bonus["bMaxHPrate"] != 10 || r.Bonus["bMaxSPrate"] != 10 || r.Bonus["bPAtk"] != 0 || r.Bonus["bDef"] != 7 {
+		t.Errorf("grade C: %v", r.Bonus)
+	}
+	if r = at(11, 4, 200); r.Bonus["bPAtk"] != 6 {
+		t.Errorf("grade A: %v", r.Bonus)
+	}
+	if skipped != 1 { // the proc's INT
+		t.Errorf("skipped %d", skipped)
+	}
+	if len(combos) != 2 || combos[0].Items[1] != 2 || combos[1].Items[1] != 3 {
+		t.Fatalf("sets %+v", combos)
+	}
+	r = script.Eval(combos[0].Script, script.Context{Param: map[string]int{"bStr": 125}})
+	if r.Bonus["bMaxSP"] != 2000 || r.Extra["bSubEle Ele_Neutral"] != 20 || r.Bonus["bPow"] != 12 {
+		t.Errorf("set: %v %v", r.Bonus, r.Extra)
+	}
+}
+
+// TestDescSteps: steps by skill level and by base level in brackets; a step
+// of a set the reader does not know leaves the item's own lines read whole.
+func TestDescSteps(t *testing.T) {
+	desc := strings.Split(`A cada 2 níveis de [Lições de Música] ou [Lições de Dança]:
+ATQ +2.
+A cada 40 níveis de base (até o 120):
+ATQM +10.
+--------------------------
+Conjunto
+[Espada Primordial]
+A cada 12 de FOR ou SOR base:
+Dano físico +1%.`, "\n")
+	s, combos, skipped := DescScript(1, desc, map[string][]int{"espada primordial": {2}},
+		map[string]string{"lições de música": "BA_MUSICALLESSON", "lições de dança": "DC_DANCINGLESSON"})
+	r := script.Eval(s, script.Context{BaseLv: 250, Skills: map[string]int{"DC_DANCINGLESSON": 9}})
+	if r.Bonus["bBaseAtk"] != 8 || r.Bonus["bMatk"] != 30 || r.Skipped != 0 {
+		t.Errorf("steps: %v\n%s", r, s)
+	}
+	if skipped != 0 || len(combos) != 0 {
+		t.Errorf("skipped %d, sets %+v", skipped, combos)
+	}
+}
