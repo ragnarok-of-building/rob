@@ -53,6 +53,9 @@ func Damage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a Attac
 		return d
 	}
 	f := a.Formula
+	if f != nil && len(f.Parts) > 0 {
+		return partsDamage(b, r, c, m, a)
+	}
 	isSkill := a.SkillCode != ""
 	// A skill the weapon cannot use (rAthena skill_db Requires: Weapon)
 	// does no damage: the game does not let it be cast.

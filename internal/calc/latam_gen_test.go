@@ -119,6 +119,9 @@ func TestGeneratedRebalanceTimingObjects(t *testing.T) {
 		t.Fatal("Jack Frost Nova: no formula")
 	}
 	for _, v := range jfn.Variants() {
+		if len(v.Parts) > 0 { // the total of a use
+			continue
+		}
 		want := map[string]float64{"Explosão": 5400, "Inicial": 2000}[v.Variant]
 		if got := v.Ratio(in(10)); got != want {
 			t.Errorf("Jack Frost Nova %s Nv10: %.0f%%, want %.0f%%", v.Variant, got, want)

@@ -17,10 +17,13 @@ func init() {
 	var hn []StateOption
 	for _, o := range latamStates["JT_HYPER_NOVICE"] {
 		if o.Key == stateKey("Angel of Magic") || o.Key == stateKey("_Preview_Target Below Half HP") {
+			if o.Key == stateKey("Angel of Magic") {
+				o.Label = "Anjo da Magia"
+			}
 			hn = append(hn, o)
 		}
 	}
-	latamStates["JT_HYPER_NOVICE"] = append(hn, StateOption{Key: stateKey("Angel of Power"), Label: "Angel of Power"})
+	latamStates["JT_HYPER_NOVICE"] = append(hn, StateOption{Key: stateKey("Angel of Power"), Label: "Anjo do Poder"})
 
 	// The generator filed Baforada Draconiana's formula ("Dragonic Breath")
 	// under Sopro do Dragão; the right one is in latam_wiki_2026.go.

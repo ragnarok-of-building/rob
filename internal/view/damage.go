@@ -32,6 +32,8 @@ type damageView struct {
 	Variant     int
 	StackMax    int // > 0 when the skill uses stacks
 	Stack       int
+	// Parts: the kinds of hit a use is made of, with how many count.
+	Parts []calc.PartHits
 	// Table: every learned damaging skill against the target (build view
 	// only; the optimizer leaves it empty).
 	Table []skillRow
@@ -161,7 +163,7 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 	in := calc.FormulaInput{
 		Lv: b.Atk.Level, BaseLv: b.BaseLv, Stats: r.FinalStats(), Traits: r.FinalTraits(),
 		Learned: b.Skills, Catalog: c, Monster: m, Weapon: r.WeaponType, WeaponLv: r.WeaponLv,
-		WeaponWt: r.WeaponWeight, MaxHP: r.HP, MaxSP: r.SP, States: b.Atk.States, Stack: b.Atk.Stack,
+		WeaponWt: r.WeaponWeight, MaxHP: r.HP, MaxSP: r.SP, States: b.Atk.States, Stack: b.Atk.Stack, Landed: b.Landed[b.Atk.Skill],
 		JobLv: b.JobLv, HIT: r.HIT, FLEE: r.FLEE, CRIT: r.CRIT, ASPD: r.ASPD,
 		WeaponRefine: r.WeaponRefine, WeaponATK: r.WeaponATK,
 		ShieldWt: r.ShieldWeight, ShieldRefine: r.ShieldRefine,
@@ -185,6 +187,7 @@ func (s *Server) damageView(b calc.Build, r calc.Result, l string) damageView {
 		if formula.Hits != nil {
 			v.Hits = max(1, formula.Hits(in))
 		}
+		v.Parts = formula.PartHits(in)
 		if formula.Stack[1] > 0 {
 			v.StackMax, v.Stack = formula.Stack[1], max(formula.Stack[0], b.Atk.Stack)
 		}

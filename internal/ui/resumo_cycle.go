@@ -30,6 +30,7 @@ type cycleTabState struct {
 	q          Input
 	up, down   []widget.Clickable
 	del        []widget.Clickable
+	parts      [][]NumInput // each step's hits of each kind
 	opts       map[int]*widget.Clickable
 	// added: the step just added, said in green in the list for addedFor;
 	// addedAt is set at its first frame.
@@ -69,6 +70,9 @@ func (a *App) cyclePanel(gtx C) D {
 	n := len(cv.Steps)
 	for len(s.up) < n {
 		s.up, s.down, s.del = append(s.up, widget.Clickable{}), append(s.down, widget.Clickable{}), append(s.del, widget.Clickable{})
+	}
+	for len(s.parts) < n {
+		s.parts = append(s.parts, nil)
 	}
 	for i := 0; i < n; i++ {
 		i := i
@@ -369,24 +373,31 @@ func (a *App) cycleSteps(gtx C, cv *view.CycleView) D {
 						))
 					}
 				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						gtx.Constraints.Min.X = gtx.Dp(16)
-						return layout.E.Layout(gtx, T(th, strconv.Itoa(i+1)).Sz(SmallText).C(ColMuted).W())
-					}),
-					layout.Rigid(Gap(6, 0)),
-					layout.Rigid(func(gtx C) D { return a.Icons.Icon(gtx, view.SkillIcon(st.Skill), 24) }),
-					layout.Rigid(Gap(6, 0)),
-					layout.Flexed(1, Col(2, B(th, name).Lines(1).W(), info)),
-					layout.Rigid(Gap(6, 0)),
-					layout.Rigid(right),
-					layout.Rigid(Gap(6, 0)),
-					layout.Rigid(Row(2,
-						small("↑", &s.up[i], i == 0),
-						small("↓", &s.down[i], i == len(cv.Steps)-1),
-						small("×", &s.del[i], false),
-					)),
-				)
+				line := func(gtx C) D {
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
+							gtx.Constraints.Min.X = gtx.Dp(16)
+							return layout.E.Layout(gtx, T(th, strconv.Itoa(i+1)).Sz(SmallText).C(ColMuted).W())
+						}),
+						layout.Rigid(Gap(6, 0)),
+						layout.Rigid(func(gtx C) D { return a.Icons.Icon(gtx, view.SkillIcon(st.Skill), 24) }),
+						layout.Rigid(Gap(6, 0)),
+						layout.Flexed(1, Col(2, B(th, name).Lines(1).W(), info)),
+						layout.Rigid(Gap(6, 0)),
+						layout.Rigid(right),
+						layout.Rigid(Gap(6, 0)),
+						layout.Rigid(Row(2,
+							small("↑", &s.up[i], i == 0),
+							small("↓", &s.down[i], i == len(cv.Steps)-1),
+							small("×", &s.del[i], false),
+						)),
+					)
+				}
+				// Under the whole step: beside the damage they do not fit.
+				if w := a.partsRow(st.Skill, st.Parts, &s.parts[i]); w != nil {
+					return Col(3, line, func(gtx C) D { return Inset(0, 0, 0, 52).Layout(gtx, w) })(gtx)
+				}
+				return line(gtx)
 			})
 		}
 	}

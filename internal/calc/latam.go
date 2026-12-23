@@ -44,6 +44,8 @@ type FormulaInput struct {
 	MaxSP        int
 	States       map[string]int
 	Stack        int
+	// Landed: the hits of each part that reach the target (Build.Landed).
+	Landed []int
 }
 
 // S and T return final stats and traits as float64 (formula arithmetic).
@@ -203,12 +205,16 @@ type SkillFormula struct {
 	Weapons       []string                // required weapon types (rAthena SubType); empty = any
 	RequiresState string                  // state that must be on (e.g. an aura)
 	Stack         [2]int                  // min,max stacks when the skill uses them
-	Partial       string                  // parts of the skill not simulated
-	Rebalanced    bool                    // formula from the 2022 rebalance (LATAM "current")
-	Phase         string                  // the phase whose formula this is ("" = LATAM's)
-	Variant       string                  // label of this variant ("Calafrio", "Explosão"...)
-	Alts          []*SkillFormula         // further variants of the same skill
-	Source        string                  // "" = latam-ro-calc; "bROWiki" when corrected from it
+	Parts         []Part                  // what a use is made of, when it hits in several ways (parts.go)
+	// Taken: a debuff the skill itself leaves on the target before the hit,
+	// its name and the % more damage it takes (magic only).
+	Taken      func(FormulaInput) (string, int)
+	Partial    string          // parts of the skill not simulated
+	Rebalanced bool            // formula from the 2022 rebalance (LATAM "current")
+	Phase      string          // the phase whose formula this is ("" = LATAM's)
+	Variant    string          // label of this variant ("Calafrio", "Explosão"...)
+	Alts       []*SkillFormula // further variants of the same skill
+	Source     string          // "" = latam-ro-calc; "bROWiki" when corrected from it
 }
 
 var (

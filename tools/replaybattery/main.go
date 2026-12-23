@@ -149,6 +149,19 @@ func main() {
 					// A packet is the whole use or one hit of it.
 					h := int64(max(1, dv.Dmg.Hits))
 					lo, hi, crit := dv.Dmg.Min, dv.Dmg.Max, dv.Dmg.Crit
+					if len(dv.Parts) > 0 { // a packet is one hit of any of its lines
+						lo, hi = 0, 0
+						for i := 1; i < len(dv.Variants); i++ {
+							x.Atk.Variant = i
+							one := v.Build(x, "pt").D.Dmg
+							n := int64(max(1, one.Hits))
+							if lo == 0 || one.Min/n < lo {
+								lo = one.Min / n
+							}
+							hi = max(hi, one.Max/n)
+						}
+						h = 1
+					}
 					avg := float64(sk.Total) / float64(sk.Hits)
 					if h > 1 && math.Abs(math.Log(avg/float64(max(1, lo/h)))) < math.Abs(math.Log(avg/float64(max(1, lo)))) {
 						lo, hi, crit = lo/h, hi/h, crit/h

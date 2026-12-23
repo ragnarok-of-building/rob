@@ -62,6 +62,9 @@ func changeText(c *gamedata.Catalog, a, b calc.Build, l string) string {
 	if s := h.attack(a.Atk, b.Atk); s != "" {
 		add(s)
 	}
+	if !maps.EqualFunc(a.Landed, b.Landed, slices.Equal[[]int]) {
+		add(tr(l, "Acertos da habilidade"))
+	}
 	if !slices.Equal(a.Cycle, b.Cycle) {
 		add(tr(l, "Ciclo de habilidades"))
 	}

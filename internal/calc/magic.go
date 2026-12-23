@@ -126,6 +126,11 @@ func magicDamage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a 
 			total += f.Flat(a.Input)
 			step("Dano fixo da habilidade", "%+d = %d", f.Flat(a.Input), total)
 		}
+		if f.Taken != nil {
+			if name, pct := f.Taken(a.Input); pct != 0 {
+				mul(name, float64(100+pct))
+			}
+		}
 		if m.DamageTaken != 100 {
 			total = max(1, total*int64(m.DamageTaken)/100)
 			step("Dano recebido pelo alvo", "× %d%% = %d", m.DamageTaken, total)
