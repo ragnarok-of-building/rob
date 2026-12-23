@@ -149,6 +149,7 @@ type damageState struct {
 	conv     [10]widget.Clickable
 	variant  Select
 	stack    NumInput
+	parts    []NumInput
 	auto     widget.Clickable
 	table    Details
 	steps    Details
@@ -241,24 +242,24 @@ func (a *App) damageBody(gtx C) D {
 	for _, e := range d.Elements {
 		eles = append(eles, Option{e[0], a.T(e[1])})
 	}
-	atkRow2 := []layout.Widget{
-		T(th, a.T("Golpes")).W(),
-		func(gtx C) D {
-			dd, x, ok := s.hits.Layout(gtx, th, d.Hits, 40)
-			if ok && x >= 1 && x <= 50 {
-				a.setAtk(func(at *calc.AttackChoice) { at.Hits = x })
-			}
-			return dd
-		},
-		T(th, a.T("Elemento")).W(),
-		func(gtx C) D {
-			dd, val, ok := s.ele.Layout(gtx, th, a.Desk, eles, d.Atk.Element, 110)
-			if ok {
-				a.setAtk(func(at *calc.AttackChoice) { at.Element = val })
-			}
-			return dd
-		},
+	var atkRow2 []layout.Widget
+	if len(d.Parts) == 0 {
+		atkRow2 = append(atkRow2, T(th, a.T("Golpes")).W(),
+			func(gtx C) D {
+				dd, x, ok := s.hits.Layout(gtx, th, d.Hits, 40)
+				if ok && x >= 1 && x <= 50 {
+					a.setAtk(func(at *calc.AttackChoice) { at.Hits = x })
+				}
+				return dd
+			})
 	}
+	atkRow2 = append(atkRow2, T(th, a.T("Elemento")).W(), func(gtx C) D {
+		dd, val, ok := s.ele.Layout(gtx, th, a.Desk, eles, d.Atk.Element, 110)
+		if ok {
+			a.setAtk(func(at *calc.AttackChoice) { at.Element = val })
+		}
+		return dd
+	})
 	if len(d.Variants) > 0 {
 		var vs []Option
 		for i, n := range d.Variants {
@@ -283,6 +284,9 @@ func (a *App) damageBody(gtx C) D {
 		})
 	}
 	kids = append(kids, Row(4, atkRow...), Row(4, atkRow2...))
+	if w := a.partsRow(d.Atk.Skill, d.Parts, &s.parts); w != nil {
+		kids = append(kids, w)
+	}
 	if w := a.converterRow(d, &a.damage.conv); w != nil {
 		kids = append(kids, w)
 	}

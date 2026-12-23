@@ -76,6 +76,10 @@ var efstStates = map[int]struct {
 	// Guerrilheiro: Mira Focalizada (ATQ +150, CRÍT +30, Precisão +250);
 	// its focus points are EfstAimCount.
 	1345: {"Intensive Aim", 1, ""},
+	// Hiperaprendiz: Anjo do Poder (EFST_BREAKINGLIMIT) and Anjo da Magia
+	// (EFST_RULEBREAK).
+	1383: {"Angel of Power", 1, ""},
+	1384: {"Angel of Magic", 1, ""},
 }
 
 // EfstAimCount is EFST_INTENSIVE_AIM_COUNT: the Mira Focalizada's focus

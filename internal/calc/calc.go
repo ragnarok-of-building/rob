@@ -135,6 +135,9 @@ type Build struct {
 	// Cycle is the Resumo's skill cycle: the attacks used in this order,
 	// over and over, each at its learned level (0 = basic attack).
 	Cycle []int `json:"cy,omitempty"`
+	// Landed: for the skills made of parts (SkillFormula.Parts), how many
+	// hits of each reach the target; a skill not here uses the usual ones.
+	Landed map[int][]int `json:"ld,omitempty"`
 }
 
 // Clone copies the build's maps (Normalize and Compute write to them), so
@@ -143,6 +146,7 @@ func (b Build) Clone() Build {
 	b.Equip, b.Skills, b.Buffs = maps.Clone(b.Equip), maps.Clone(b.Skills), maps.Clone(b.Buffs)
 	b.Atk.States = maps.Clone(b.Atk.States)
 	b.Cycle = slices.Clone(b.Cycle)
+	b.Landed = maps.Clone(b.Landed) // the lists are replaced, never written to
 	return b
 }
 
@@ -345,6 +349,11 @@ func Normalize(b *Build, c *gamedata.Catalog) (notes []string) {
 		delete(b.Equip, Shield)
 	}
 	normalizeSkills(b, c)
+	for id, n := range b.Landed {
+		if b.Skills[id] == 0 || len(n) > 8 {
+			delete(b.Landed, id)
+		}
+	}
 	if c.Pets[b.Pet] == nil {
 		b.Pet, b.PetIntimacy = 0, 0
 	}

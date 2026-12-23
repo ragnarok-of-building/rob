@@ -41,7 +41,7 @@ func autocasts(b calc.Build, r calc.Result, c *gamedata.Catalog, m *gamedata.Mon
 			f = f.Pick(k.Variant)
 		}
 		x := in
-		x.Lv, x.Stack = k.Lv, 0
+		x.Lv, x.Stack, x.Landed = k.Lv, 0, nil
 		d := calc.Damage(b, r, c, m, calc.Attack{SkillCode: k.Skill, Formula: f, Input: x, Element: b.Atk.Element})
 		if d.Expected <= 0 {
 			continue

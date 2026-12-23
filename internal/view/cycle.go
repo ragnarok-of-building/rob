@@ -51,6 +51,8 @@ type CycleStep struct {
 	// attack motion (DelayMs is the longest of the two).
 	AfterMs, MotionMs int
 	SP                int
+	// Parts: the kinds of hit of the skill, with how many count.
+	Parts []calc.PartHits
 }
 
 // CycleOption is an attack a step can be.
@@ -93,7 +95,7 @@ func (s *Server) cycleView(b calc.Build, r calc.Result, d damageView, l string) 
 			continue
 		}
 		t := calc.AttackTiming(r, c, id, row.Level)
-		st.Level, st.Expected = row.Level, row.Expected
+		st.Level, st.Expected, st.Parts = row.Level, row.Expected, row.Parts
 		st.AfterMs, st.MotionMs, st.SP = t.AfterMs, t.MotionMs, t.SP
 		idx = append(idx, len(cv.Steps))
 		cv.Steps = append(cv.Steps, st)

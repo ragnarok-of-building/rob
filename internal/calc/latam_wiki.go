@@ -80,7 +80,7 @@ func init() {
 		f.Ratio = func(in FormulaInput) float64 {
 			lv, sorc := float64(in.Lv), float64(in.LearnName("Self Study Sorcery"))
 			if zone {
-				return genRebalance_hyper(in, 3000+lv*(1500+sorc*4)+in.T(SPL)*5, true, 1.5, 1, 0)
+				return genRebalance_hyper(in, 3000+lv*(1500+sorc*4)+in.T(SPL)*5, true, 1.5, 0, 0) // no passive bonus (19 recorded hits, 2026-12-23)
 			}
 			return genRebalance_hyper(in, 800+lv*(700+sorc*2)+in.T(SPL)*2, true, 1.5, 1, 0)
 		}
