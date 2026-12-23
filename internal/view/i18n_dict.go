@@ -778,7 +778,16 @@ var dict = map[string][2]string{
 	"Fecha a lista de classes, o menu ⚙ e a dica do item":     {"Closes the class list, the ⚙ menu and the item tooltip", "Cierra la lista de clases, el menú ⚙ y la ayuda del objeto"},
 	"Mostra o que o item faz (e o ganho de dano, na busca)":   {"Shows what the item does (and the damage change, in the search)", "Muestra lo que hace el objeto (y el cambio de daño, en la búsqueda)"},
 	"Só um deste tipo por vez (escolher outro desliga este).": {"Only one of this kind at a time (picking another turns this one off).", "Solo uno de este tipo a la vez (elegir otro apaga este)."},
-	"Músicos":        {"Musicians", "Músicos"},
+	"Músicos":                       {"Musicians", "Músicos"},
+	"Vício Mágico no alvo (Cometa)": {"Magic Poison on target (Comet)", "Adicción Mágica en el objetivo (Cometa)"},
+	"Vício Mágico no alvo":          {"Magic Poison on target", "Adicción Mágica en el objetivo"},
+	"Dano mágico no alvo":           {"Magic damage on target", "Daño mágico en el objetivo"},
+	"CON %s, que a gravação não trouxe, saiu do HIT, P.ATQ e S.ATQM gravados.": {
+		"CON %s was not in the recording: worked out from the recorded HIT, P.ATK and S.MATK.",
+		"CON %s no venía en la grabación: se calculó con el HIT, P.ATQ y S.ATQM grabados."},
+	"A gravação não trouxe estes traços: %s. Confira-os na janela de atributos.": {
+		"The recording is missing these traits: %s. Check them in the stats window.",
+		"La grabación no trae estos rasgos: %s. Revísalos en la ventana de atributos."},
 	"Outras classes": {"Other classes", "Otras clases"},
 	"Bênção: bônus do Arcebispo (Clementia)": {"Blessing: Arch Bishop bonus (Clementia)", "Bendición: bono del Arzobispo (Clementia)"},
 	"Aumentar Agilidade: bônus do Arcebispo": {"Increase Agility: Arch Bishop bonus", "Aumentar Agilidad: bono del Arzobispo"},

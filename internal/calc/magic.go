@@ -131,6 +131,9 @@ func magicDamage(b Build, r Result, c *gamedata.Catalog, m *gamedata.Monster, a 
 				mul(name, float64(100+pct))
 			}
 		}
+		if v := bn["bMagicTaken"]; v != 0 {
+			mul("Vício Mágico no alvo", float64(100+v))
+		}
 		if m.DamageTaken != 100 {
 			total = max(1, total*int64(m.DamageTaken)/100)
 			step("Dano recebido pelo alvo", "× %d%% = %d", m.DamageTaken, total)

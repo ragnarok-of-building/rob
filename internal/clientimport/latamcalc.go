@@ -57,6 +57,8 @@ func latamDamageTaken(id int) int {
 		return 1
 	case id == 21360 || id == 21361:
 		return 10
+	case id == 21533: // Simulation Juncea: a Mandraque's recording of 2026-12-15
+		return 10
 	}
 	return 0
 }

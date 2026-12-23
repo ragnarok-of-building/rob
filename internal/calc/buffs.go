@@ -254,7 +254,9 @@ var Buffs = []BuffDef{
 	// add to the other statuses', the largest counts; no other buff here
 	// gives one, so it simply adds.
 	{Key: "swingdance", Skill: "WA_SWING_DANCE", Label: "Ritmo Contagiante", Group: "Músicos", Excl: "wanderer_dance", Choices: withMastery(5),
-		Script: mastery(func(lv, m int) string { return fmt.Sprintf("bonus bAspdRate,%d; bonus bFixedCastrate,%d;", 5*lv+m, -6*lv) })},
+		Script: mastery(func(lv, m int) string {
+			return fmt.Sprintf("bonus bAspdRate,%d; bonus bFixedCastrate,%d;", 5*lv+m, -6*lv)
+		})},
 	{Key: "infinitehumming", Skill: "WM_UNLIMITED_HUMMING_VOICE", Label: "Murmúrio Perene", Group: "Músicos", Excl: "artist_chorus", Choices: withMastery(5),
 		Script: mastery(func(lv, m int) string { return fmt.Sprintf("bonus2 bMagicAtkEle,Ele_All,%d;", 4*lv+m/2) })},
 	// Interlúdio: RES; solo and with Participação Especial (dueto) differ.
@@ -305,6 +307,10 @@ var Buffs = []BuffDef{
 		x := 5 + 2*v
 		return fmt.Sprintf("bonus bShortAtkRate,%d; bonus bLongAtkRate,%d; bonus2 bMagicAtkEle,Ele_All,%d;", x, x, x)
 	})},
+	// Vício Mágico, left on the target by Cometa for 20 s: 50% less resistance
+	// to every property. Magic damage × 1.5 (recording of 2026-12-15); the
+	// basic attacks there were no stronger, so physical damage is left out.
+	{Key: "magicpoison", Label: "Vício Mágico no alvo (Cometa)", Group: "Outras classes", Script: on("bonus bMagicTaken,50;")},
 	// Chuva de Mariscos (Doram): ATQ e ATQM +10%.
 	{Key: "bunchofshrimp", Skill: "SU_BUNCHOFSHRIMP", Label: "Chuva de Mariscos", Group: "Outras classes", Script: on("bonus bAtkRate,10; bonus bMatkRate,10;")},
 

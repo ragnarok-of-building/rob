@@ -74,7 +74,7 @@ func TestActiveStatuses(t *testing.T) {
 		statusPkt(114, me, false),
 		skillPkt(me, mob, 2000),
 	}
-	got, _ := activeStatuses(me, startChunks(333, 12), nil, stream)
+	got, _, _ := activeStatuses(me, startChunks(333, 12), nil, stream)
 	if want := []int{12, 114}; !slices.Equal(got, want) {
 		t.Errorf("statuses = %v, want %v", got, want)
 	}
@@ -98,7 +98,7 @@ func TestAimCountAtHit(t *testing.T) {
 		{[][]byte{mobPkt(mob), countPkt(EfstAimCount, me, 0), skillPkt(me, mob, 3000),
 			countPkt(EfstAimCount, me, 4), countPkt(EfstAimCount, me, 5), countPkt(EfstAimCount, me, 0), skillPkt(me, mob, 8000)}, 5},
 	} {
-		got, vals := activeStatuses(me, start, nil, tc.stream)
+		got, vals, _ := activeStatuses(me, start, nil, tc.stream)
 		if !slices.Contains(got, EfstAimCount) || vals[EfstAimCount] != tc.want {
 			t.Errorf("statuses %v, count %d; want %d", got, vals[EfstAimCount], tc.want)
 		}

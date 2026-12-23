@@ -103,8 +103,26 @@ func Autocasts(b Build, r Result, c *gamedata.Catalog, on string, magic bool) []
 	if on == "" {
 		out = append(out, classAutocasts(b, r, c)...)
 	}
+	frostedJack(out)
 	return out
 }
+
+// frostedJack: Zero Absoluto leaves Calafrio on the target for 10 s, and
+// Esquife de Gelo does more damage under it: a build that casts both casts
+// it under Calafrio (recording of 2026-12-15: every Esquife but the first).
+func frostedJack(out []Autocast) {
+	if !slices.ContainsFunc(out, func(a Autocast) bool { return a.Skill == "WL_FROSTMISTY" }) {
+		return
+	}
+	for i := range out {
+		if out[i].Skill == "WL_JACKFROST" {
+			out[i].Variant = jackFrosted
+		}
+	}
+}
+
+// jackFrosted is Esquife de Gelo's variant on a target with Calafrio.
+const jackFrosted = 1
 
 // autoSelf are buffs with a damage formula of their own: cast by an item
 // they go on the user and do no damage.

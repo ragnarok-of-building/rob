@@ -22,6 +22,9 @@ func init() {
 	}
 	byLevel(0, "MG_FIREBOLT", "MG_COLDBOLT", "MG_LIGHTNINGBOLT")
 	byLevel(2, "SO_PSYCHIC_WAVE")
+	// Zero Absoluto hits once per level (rAthena; at level 3, a recording of
+	// 2026-12-15 has three times the damage of one hit).
+	byLevel(0, "WL_FROSTMISTY")
 
 	// Fenda do Abismo hits twice every 0.3 s with the caster standing in it
 	// (rAthena; all 602 hits of the Mandraque replay of 23/12/2026).

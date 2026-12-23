@@ -45,6 +45,7 @@ func TestLatamDamageTakenEcosphere(t *testing.T) {
 		21548: 10, 21555: 1, 21579: 1, 21578: 10, // live block
 		21920: 10, 21927: 1, 21935: 1, 21943: 1, 21942: 10, // renewal
 		22140: 10, 22155: 10, // Deep Level 1
+		21533: 10, // Simulation Juncea
 		21547: 0, 21944: 0, 22156: 0, 1002: 0,
 	} {
 		if got := latamDamageTaken(id); got != want {

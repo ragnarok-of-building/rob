@@ -161,6 +161,10 @@ func LatamPassives(b Build, c *gamedata.Catalog, weapon string, bonus, extra map
 		bonus["bPAtk"] += lv + 2
 		bonus["bHit"] += lv * 3
 	}
+	// Mágico Autodidata (Hyper Novice): S.ATQM +1 per level (the client's table).
+	if lv := learn("HN_SELFSTUDY_SOCERY"); lv > 0 {
+		bonus["bSMatk"] += lv
+	}
 	// Versatilidade (Abyss Chaser): daggers and bows, damage by size.
 	if lv := learn("ABC_DAGGER_AND_BOW_M"); lv > 0 && with("Dagger", "Bow") {
 		sizes("bAddSize", lv, []int{0, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15}[min(lv, 10)], lv*2)
