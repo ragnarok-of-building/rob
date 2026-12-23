@@ -331,7 +331,7 @@ func lex(src string) []tok {
 				j++
 			}
 			end := min(j, len(r))
-			out = append(out, tok{kind: 's', s: string(r[i+1 : end])})
+			out = append(out, tok{kind: 's', s: unescape.Replace(string(r[i+1 : end]))})
 			i = j + 1
 		default:
 			two := ""
@@ -590,6 +590,36 @@ func (p *parser) statement(run bool) {
 	}
 }
 
+// autoSpellKey rewrites the longer autocast bonuses, whose last value is the
+// target flag, so that the value is the rate (in 1/10 %) as in the short
+// ones and equal casts add up. The flag goes to the key as "@1" (1 = on the
+// enemy, 2 = random level) and the BF_* trigger, when given, after it:
+//
+//	bonus5 bAutoSpell,"X",3,50,BF_WEAPON|BF_SHORT,1; -> "bAutoSpell X 3 @1 BF_WEAPON|BF_SHORT" = 50
+//	bonus5 bAutoSpellOnSkill,"A","X",3,50,1;         -> "bAutoSpellOnSkill A X 3 @1" = 50
+func autoSpellKey(parts []string, v int) ([]string, int) {
+	at := 0 // where the rate is
+	switch parts[0] {
+	case "bAutoSpell", "bAutoSpellWhenHit":
+		at = 3
+	case "bAutoSpellOnSkill":
+		at = 4
+	}
+	if at == 0 || len(parts) <= at {
+		return parts, v
+	}
+	rate, err := strconv.Atoi(parts[at])
+	if err != nil {
+		return parts, v
+	}
+	out := append(slices.Clone(parts[:at]), "@"+strconv.Itoa(v))
+	return append(out, parts[at+1:]...), rate
+}
+
+// unescape undoes a string's own escapes: an autobonus script quotes its
+// skills as \"MG_FIREBOLT\".
+var unescape = strings.NewReplacer(`\\`, `\`, `\"`, `"`)
+
 // multiBonus parses "bName,arg,...,value;" for bonusN (n-1 arguments before
 // the value). Identifier and string arguments are kept verbatim (RC_DemiHuman,
 // "KN_BOWLINGBASH"); the final value must evaluate cleanly.
@@ -615,7 +645,12 @@ func (p *parser) multiBonus(n int) (string, int, bool) {
 		switch {
 		case t.kind == 's' || t.kind == 'i' && !expr:
 			p.pos++
-			parts = append(parts, t.s)
+			arg := t.s
+			for t.kind == 'i' && p.accept("|") { // BF_WEAPON|BF_SHORT
+				arg += "|" + p.peek().s
+				p.pos++
+			}
+			parts = append(parts, arg)
 		default:
 			p.bad = false
 			v := p.expr()
@@ -636,6 +671,7 @@ func (p *parser) multiBonus(n int) (string, int, bool) {
 		p.skipStatement()
 		return "", 0, false
 	}
+	parts, v = autoSpellKey(parts, v)
 	return strings.Join(parts, " "), v, true
 }
 

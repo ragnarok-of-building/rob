@@ -38,8 +38,9 @@ type latamEnv struct {
 	learned    map[string]int  // normName(English skill name) -> learned level
 	chain      []string        // job codes of the class line
 	weapon     *gamedata.Item
-	combos     map[string]bool // EQUIP[...] lines already counted (isAreadyCalcCombo)
-	today      string          // yyyy-mm-dd in São Paulo, for UNTIL[...]
+	auto       map[string]map[string]int // addAutocasts: skill code -> Extra key -> rate
+	combos     map[string]bool           // EQUIP[...] lines already counted (isAreadyCalcCombo)
+	today      string                    // yyyy-mm-dd in São Paulo, for UNTIL[...]
 }
 
 // latamSlots: latam-ro-calc's positions (Moeda Lançável's left bonus is its

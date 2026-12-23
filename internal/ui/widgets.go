@@ -327,6 +327,25 @@ func Chevron(gtx C, c color.NRGBA, up bool) D {
 	return D{Size: image.Pt(s, s)}
 }
 
+// SwapArrows is an arrow up beside one down (⇅).
+func SwapArrows(gtx C, c color.NRGBA) D {
+	s := gtx.Dp(12)
+	u := float32(s) / 12
+	arrow := func(x, tail, tip, wing float32) {
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(x*u, tail*u))
+		p.LineTo(f32.Pt(x*u, tip*u))
+		p.MoveTo(f32.Pt((x-2.2)*u, wing*u))
+		p.LineTo(f32.Pt(x*u, tip*u))
+		p.LineTo(f32.Pt((x+2.2)*u, wing*u))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: 1.3 * u}.Op())
+	}
+	arrow(3.2, 10.5, 1.5, 4)
+	arrow(8.8, 1.5, 10.5, 8)
+	return D{Size: image.Pt(s, s)}
+}
+
 // Gear is the settings icon (eight teeth around a ring), size dp.
 func Gear(gtx C, c color.NRGBA, size unit.Dp) D {
 	s := float32(gtx.Dp(size))

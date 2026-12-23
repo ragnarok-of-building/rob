@@ -126,6 +126,10 @@ type Item struct {
 	// ("chance__<key>" lines), for items whose rAthena script has no
 	// autobonus.
 	LatamProcs map[string][]string `json:"ltp,omitempty"`
+	// LatamAuto: the skills the item casts by itself on an attack, with
+	// LATAM's chances (latam-ro-calc's script.autoCast, from the client's
+	// descriptions). They win over the rAthena script's.
+	LatamAuto []LatamAuto `json:"lta,omitempty"`
 	// LatamUse: a consumable's bonuses while its status lasts
 	// (latam-ro-calc item.json, consumables only).
 	LatamUse map[string][]string `json:"ltu,omitempty"`
@@ -533,6 +537,17 @@ func (s *Skill) RatioAt(lv int) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// LatamAuto is one autocast of an item: lines in latam-ro-calc's notation.
+type LatamAuto struct {
+	Skill   int      `json:"skillId"`
+	Level   []string `json:"skillLevel"` // the highest one that holds
+	Chance  []string `json:"chance"`     // %, summed
+	Trigger string   `json:"trigger"`    // physical-hit, melee-physical-attack, magic-attack...
+	// Mode: "" = Level; "highest-learned" = the learned level when higher;
+	// "learned-only" = the learned level.
+	Mode string `json:"skillLevelMode,omitempty"`
 }
 
 // Pet is a pet: its monster, its egg and the bonus script it gives its owner

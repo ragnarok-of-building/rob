@@ -775,6 +775,7 @@ func Compute(b Build, c *gamedata.Catalog) Result {
 			cctx.ArmorLv, cctx.WeaponLv, cctx.Host = it.ArmorLv, it.WeaponLv, it.ID // the item the card is in
 			cr := script.Eval(itemScript(ci, &r.SkippedScriptEffects), cctx)
 			lenv.overLatam(ci, cd, slot, false, e.Refine, &cr)
+			lenv.addAutocasts(ci, cd, slot, false, e.Refine)
 			effects.add(cd, ci, cctx, cr.Autobonus, slot, false, e.Refine)
 			r.noteSources("card", cr.Bonus, cd)
 			addAll(bonus, cr.Bonus)
@@ -793,6 +794,7 @@ func Compute(b Build, c *gamedata.Catalog) Result {
 		ctx.ArmorLv, ctx.WeaponLv, ctx.Host = it.ArmorLv, it.WeaponLv, it.ID
 		res := script.Eval(itemScript(it, &r.SkippedScriptEffects), ctx)
 		lenv.overLatam(it, e.Item, slot, true, e.Refine, &res)
+		lenv.addAutocasts(it, e.Item, slot, true, e.Refine)
 		effects.add(e.Item, it, ctx, res.Autobonus, slot, true, e.Refine)
 		r.noteSources("item", res.Bonus, e.Item)
 		addAll(bonus, res.Bonus)
@@ -878,6 +880,7 @@ func Compute(b Build, c *gamedata.Catalog) Result {
 	LatamPassives(b, c, r.WeaponType, bonus, extra)       // hand-written class rules (latam_class.go)
 	applyClassPassives(&b, c, r.WeaponType, bonus, extra) // the class passives generated from latam-ro-calc
 	r.noteAdded("passives", before, bonus)
+	lenv.overAutocasts(extra, r.ComboEffects)
 	r.Bonuses = bonus
 	r.Extra = extra
 	r.HardDEF += refineDef / 100

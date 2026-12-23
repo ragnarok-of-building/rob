@@ -82,6 +82,9 @@ func isCrit(t byte) bool { return t == 10 || t == 13 }
 //	0x0857 an object in view when the recording started (container 15):
 //	  type u8 @4, ID u32 @5, class u16 @19, name from @69
 //	0x0080 an object leaves: ID u32 @2, type u8 @6 (1 = died)
+//	0x09ca a ground skill's unit appears: unit ID u32 @4, caster u32 @8.
+//	  Its hits (Fenda do Abismo, Chuva de Meteoros, Onda Psíquica...) name
+//	  the unit as their source; they count for the caster.
 const (
 	objPC      = 0
 	objMonster = 5
@@ -150,7 +153,11 @@ func summarizeDamage(aid uint32, self string, initial, stream [][]byte) []*Damag
 		hit  map[uint32]bool // monsters it hit (alive)
 	}
 	chars := map[uint32]*acc{}
+	units := map[uint32]uint32{} // ground skill unit -> its caster
 	add := func(src, dst uint32, skill int, dmg int64, crit bool) {
+		if by, ok := units[src]; ok {
+			src = by
+		}
 		mob := ents[dst]
 		if mob.kind != objMonster || mob.class == 0 || dmg <= 0 {
 			return
@@ -202,6 +209,7 @@ func summarizeDamage(aid uint32, self string, initial, stream [][]byte) []*Damag
 				e.name = old.name
 			}
 			ents[id] = e
+			delete(units, id)
 			return
 		}
 		switch binary.LittleEndian.Uint16(p) {
@@ -216,6 +224,10 @@ func summarizeDamage(aid uint32, self string, initial, stream [][]byte) []*Damag
 		case 0x02e1: // ..., damage i32 @22, div i16 @26, type u8 @28
 			if len(p) >= 33 {
 				add(u32(p, 2), u32(p, 6), 0, int64(int32(u32(p, 22))), isCrit(p[28]))
+			}
+		case 0x09ca:
+			if len(p) >= 12 {
+				units[u32(p, 4)] = u32(p, 8)
 			}
 		case 0x0080:
 			if len(p) >= 7 && p[6] == 1 {

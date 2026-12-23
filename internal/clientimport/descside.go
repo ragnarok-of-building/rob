@@ -56,5 +56,21 @@ func FixScripts(c *gamedata.Catalog) int {
 			n++
 		}
 	}
+	// Ovo de Diabolik: 6% (Lealdade Alta) and 3% (Normal), not 5% for both.
+	if p := c.Pets[9097]; p != nil {
+		const bolt = `"MG_FIREBOLT",3,50`
+		p.Script = strings.Replace(p.Script, bolt, `"MG_FIREBOLT",3,60`, 1)
+		p.Script = strings.Replace(p.Script, bolt, `"MG_FIREBOLT",3,30`, 1)
+	}
+	// Invocação do Abismo's orbs are a skill of their own in rAthena; here
+	// their damage goes by the skill the player learns, as the client's
+	// texts name it.
+	orb := strings.NewReplacer(`"ABC_FROM_THE_ABYSS_ATK"`, `"ABC_FROM_THE_ABYSS"`)
+	for _, it := range c.Items {
+		it.Script = orb.Replace(it.Script)
+	}
+	for i := range c.Combos {
+		c.Combos[i].Script = orb.Replace(c.Combos[i].Script)
+	}
 	return n
 }

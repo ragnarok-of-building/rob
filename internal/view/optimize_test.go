@@ -159,25 +159,25 @@ func TestOptimizeKeepsEnchantPositions(t *testing.T) {
 	}
 	b := calc.Build{Job: 4252, BaseLv: 250, JobLv: 50, Stats: [6]int{120, 100, 80, 1, 100, 1}, Target: 1039,
 		Equip: map[string]calc.Equip{calc.Weapon: {Item: sword}}}
-	// Basic attack: the skill enchants (positions 3 and 4) are listed, explained.
+	// Basic attack: position 3 has skill enchants only, listed and explained;
+	// position 4 also has Cristal Invernal (Autoconjuração), whose casts count.
+	const autocast = 311221
 	g := groups(b)
-	if len(g) != 3 || !g["Arma · Encantamento (slot 4)"].SkillOnly {
+	if s4 := g["Arma · Encantamento (slot 4)"]; len(g) != 3 || !g["Arma · Encantamento (slot 3)"].SkillOnly || len(s4.Options) == 0 || s4.Options[0].Item.ID != autocast {
 		t.Fatalf("basic attack: %+v", g)
 	}
-	// Basic attack with Storm Slash learned: positions 3 and 4 suggest its
+	// Basic attack with Storm Slash learned: position 3 suggests its
 	// enchant, measured on Storm Slash.
 	b.Skills = map[int]int{stormSlash: 5}
 	g = groups(b)
-	for _, label := range []string{"Arma · Encantamento (slot 3)", "Arma · Encantamento (slot 4)"} {
-		if o := g[label].Options; len(o) == 0 || o[0].Item.ID != slashEnchant || o[0].Skill == "" {
-			t.Errorf("%s with Storm Slash learned: %+v", label, g[label])
-		}
+	if p3 := g["Arma · Encantamento (slot 3)"]; len(p3.Options) == 0 || p3.Options[0].Item.ID != slashEnchant || p3.Options[0].Skill == "" {
+		t.Errorf("position 3 with Storm Slash learned: %+v", p3)
 	}
-	// Its enchant in position 4 under a basic attack: no swap to another
+	// Its enchant in position 3 under a basic attack: no swap to another
 	// skill's enchant is suggested there.
-	b.Equip[calc.Weapon] = calc.Equip{Item: sword, Cards: [4]int{0, 0, 0, slashEnchant}}
-	if p4 := groups(b)["Arma · Encantamento (slot 4)"]; len(p4.Options) != 0 || p4.SkillHeld == "" {
-		t.Errorf("held skill enchant: %+v", p4)
+	b.Equip[calc.Weapon] = calc.Equip{Item: sword, Cards: [4]int{0, 0, slashEnchant}}
+	if p3 := groups(b)["Arma · Encantamento (slot 3)"]; len(p3.Options) != 0 || p3.SkillHeld == "" {
+		t.Errorf("held skill enchant: %+v", p3)
 	}
 	// Storm Slash with its enchant in position 4: still listed, as the best.
 	b.Atk = calc.AttackChoice{Skill: stormSlash, Level: 5}

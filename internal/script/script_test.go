@@ -54,7 +54,8 @@ bonus2 bHPDrainRate,10+getrefine(),3;
 bonus2 bSubRace,getskill(1),5;
 .@r = getrefine();
 bonus4 bAutoSpellOnSkill,"LK_JOINTBEAT","LK_SPIRALPIERCE",max(getskilllv("LK_SPIRALPIERCE"),1),50+.@r*5;
-bonus3 bAutoSpell,"MG_FIREBOLT",.@r,20;`, Context{Refine: 4, Skills: map[string]int{}})
+bonus3 bAutoSpell,"MG_FIREBOLT",.@r,20;
+bonus5 bAutoSpell,"MG_COLDBOLT",3,50,BF_WEAPON|BF_SHORT,1; bonus5 bAutoSpell,"MG_COLDBOLT",3,50,BF_WEAPON|BF_SHORT,1;`, Context{Refine: 4, Skills: map[string]int{}})
 	want := map[string]int{
 		"bAddRace RC_DemiHuman":      10, // 4*2 + 2, accumulated
 		"bSkillAtk KN_BOWLINGBASH":   15,
@@ -63,6 +64,7 @@ bonus3 bAutoSpell,"MG_FIREBOLT",.@r,20;`, Context{Refine: 4, Skills: map[string]
 		// calls and variables as arguments too (rAthena's autocasts at the learned level)
 		"bAutoSpellOnSkill LK_JOINTBEAT LK_SPIRALPIERCE 1": 70,
 		"bAutoSpell MG_FIREBOLT 4":                         20,
+		"bAutoSpell MG_COLDBOLT 3 @1 BF_WEAPON|BF_SHORT":   100, // two equal ones
 	}
 	for k, v := range want {
 		if r.Extra[k] != v {
@@ -213,5 +215,18 @@ func TestEvalMemo(t *testing.T) {
 			}
 			r.Bonus["bStr"] = 99 // a caller's change stays out of the memo
 		}
+	}
+}
+
+// TestAutobonusQuotes: the skills an autobonus script names in escaped
+// quotes (Chapéu Transformacento, Perna da Rainha Verme).
+func TestAutobonusQuotes(t *testing.T) {
+	r := Eval(`autobonus "{ bonus3 bAutoSpell,\"NPC_EARTHQUAKE\",1,200; bonus2 bSkillAtk,\"SM_BASH\",20; }",8,5000,BF_NORMAL,"{ active_transform 2529,5000; }";`, Context{})
+	if len(r.Autobonus) != 1 {
+		t.Fatalf("%+v", r)
+	}
+	e := Eval(r.Autobonus[0], Context{})
+	if e.Extra["bAutoSpell NPC_EARTHQUAKE 1"] != 200 || e.Extra["bSkillAtk SM_BASH"] != 20 || e.Skipped != 0 {
+		t.Errorf("%+v", e)
 	}
 }
