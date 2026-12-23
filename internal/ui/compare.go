@@ -32,6 +32,7 @@ type cmpState struct {
 	phase *string
 
 	btn          map[string]*widget.Clickable // ↔ of each slot
+	swap         map[string]*widget.Clickable // ⇅ of each slot in comparison
 	pick, remove map[string]*widget.Clickable // a comparison slot, its ×
 	apply, clear widget.Clickable
 	at           map[string]*Anchor // where each comparison slot is (the editor drops under it)
@@ -104,8 +105,8 @@ func (a *App) closeCompare(slot string) {
 		return
 	}
 	delete(s.over, slot)
-	for k, e := range s.over { // emptied by the piece taken out (a shield)
-		if e == nil && !a.comparing(k) {
+	for k, e := range s.over { // changed by the piece taken out (a shield, a headgear's other slot)
+		if !a.comparing(k) && (e == nil || sameGroup(k, slot)) {
 			delete(s.over, k)
 		}
 	}
@@ -135,6 +136,107 @@ func (a *App) applyCompare() {
 	a.clearCompare()
 	a.SetBuild(nb)
 	a.Say(a.T("Comparação aplicada."), false)
+}
+
+// differs reports whether the comparison has something else in the slot
+// than the build.
+func (a *App) differs(slot string) bool {
+	e, ok := a.ecmp.over[slot]
+	if !ok {
+		return false
+	}
+	be, bok := a.Build().Equip[slot]
+	if e == nil {
+		return bok
+	}
+	return !bok || !reflect.DeepEqual(*e, be)
+}
+
+// compared lists the slots in comparison and, after them, the ones their
+// pieces change too: the other slots an item covers, or what it takes out.
+func (a *App) compared() []string {
+	out := slices.Clone(a.ecmp.open)
+	for _, slot := range calc.Slots {
+		if !a.comparing(slot) && a.differs(slot) {
+			out = append(out, slot)
+		}
+	}
+	return out
+}
+
+// canSwap reports whether a slot in comparison has a piece to swap. Not a
+// shield the comparison's two-handed weapon takes out: it goes with the
+// weapon.
+func (a *App) canSwap(slot string) bool {
+	if !a.comparing(slot) || !a.differs(slot) {
+		return false
+	}
+	if w := a.ecmp.over[calc.Weapon]; slot == calc.Shield && a.ecmp.over[slot] == nil && w != nil && a.covers(*w, slot) {
+		return false
+	}
+	return true
+}
+
+// covers reports whether a piece takes the slot besides its own: a headgear
+// of several slots, a two-handed weapon.
+func (a *App) covers(e calc.Equip, slot string) bool {
+	it := a.V.Catalog().Items[e.Item]
+	if it == nil {
+		return false
+	}
+	if slot == calc.Weapon || slot == calc.Shield {
+		return it.HasLocation("Both_Hand")
+	}
+	return it.HasLocation(slot)
+}
+
+// swapCompare trades one slot's piece between the build and the comparison:
+// the comparison's is equipped (Ctrl+Z undoes it) and the build's takes its
+// place in the comparison. The other slots stay as they are, except those
+// one of the two pieces covers, which cannot be split from it.
+func (a *App) swapCompare(slot string) {
+	if !a.canSwap(slot) {
+		return
+	}
+	nb, nc := a.V.Overlay(a.Build(), nil), a.V.Overlay(a.Build(), a.ecmp.over)
+	trade := []string{slot}
+	for i := 0; i < len(trade); i++ { // grows with what the pieces cover
+		be, ce := nb.Equip[trade[i]], nc.Equip[trade[i]]
+		for _, k := range calc.Slots {
+			if sameGroup(k, slot) && !slices.Contains(trade, k) && (a.covers(be, k) || a.covers(ce, k)) {
+				trade = append(trade, k)
+			}
+		}
+	}
+	for _, k := range trade {
+		x, okx := nb.Equip[k]
+		y, oky := nc.Equip[k]
+		delete(nb.Equip, k)
+		delete(nc.Equip, k)
+		if oky {
+			nb.Equip[k] = y
+		}
+		if okx {
+			nc.Equip[k] = x
+		}
+	}
+	if a.wSlot.Open && a.slot.key == slot { // its editor shows the piece that left
+		a.equipDone()
+	}
+	a.SetBuild(nb)
+	a.setCompare(nc)
+	a.Say(a.T("Itens trocados: o da comparação foi equipado."), false)
+}
+
+// sameGroup reports whether one piece can take both slots: the two hands,
+// the headgears, the costume headgears.
+func sameGroup(a, b string) bool {
+	for _, g := range [][]string{{calc.Weapon, calc.Shield}, {calc.HeadTop, calc.HeadMid, calc.HeadLow}, {calc.CosTop, calc.CosMid, calc.CosLow}} {
+		if slices.Contains(g, a) && slices.Contains(g, b) {
+			return true
+		}
+	}
+	return false
 }
 
 // setCompare takes a build the slot editor made from the comparison and
@@ -244,7 +346,7 @@ func (a *App) editSet(nb calc.Build) {
 // compareSlotNames are the labels of the slots in comparison.
 func (a *App) compareSlotNames(v view.BuildView) []string {
 	var out []string
-	for _, k := range a.ecmp.open {
+	for _, k := range a.compared() {
 		_, label := a.slotView(v, k)
 		out = append(out, a.T(label))
 	}
@@ -258,7 +360,7 @@ func (a *App) compareSummary() string {
 	if p := a.ecmp.phase; p != nil {
 		parts = append(parts, "↔ "+a.phaseShort(*p))
 	}
-	switch n := len(a.ecmp.open); {
+	switch n := len(a.compared()); {
 	case n == 1:
 		parts = append(parts, "↔ "+a.T("1 slot em comparação"))
 	case n > 1:
@@ -317,6 +419,34 @@ func (a *App) compareToggle(gtx C, key string, under func() image.Point) D {
 			tip = a.T("Parar de comparar este slot")
 		}
 		a.Desk.ShowTip(func(gtx C) D { return TipBox(gtx, T(a.Th, tip).W()) })
+	}
+	return d
+}
+
+// swapButton is the ⇅ button beside the ↔ of a slot in comparison: it
+// equips the comparison's piece and compares the one it replaces.
+func (a *App) swapButton(gtx C, key string) D {
+	cl := clickable(&a.ecmp.swap, key)
+	if cl.Clicked(gtx) {
+		a.swapCompare(key)
+	}
+	d := cl.Layout(gtx, func(gtx C) D {
+		sz := image.Pt(gtx.Dp(22), gtx.Dp(18))
+		r := image.Rectangle{Max: sz}
+		bg := ColCompareBg
+		if cl.Hovered() {
+			bg = ColHover
+		}
+		FillRound(gtx, r, bg, 3, 3, 3, 3)
+		Border(gtx, r, ColCompare, 1, 3)
+		g := gtx
+		g.Constraints = layout.Exact(sz)
+		layout.Center.Layout(g, func(gtx C) D { return SwapArrows(gtx, ColCompare) })
+		pointerCursor(gtx, sz)
+		return D{Size: sz}
+	})
+	if cl.Hovered() {
+		a.Desk.ShowTip(func(gtx C) D { return TipBox(gtx, T(a.Th, a.T("Trocar com o item em comparação")).W()) })
 	}
 	return d
 }
@@ -407,6 +537,9 @@ func (a *App) compareSlot(gtx C, key string) D {
 		pointerCursor(gtx, r.Max)
 		return D{Size: r.Max}
 	})
+	if !a.comparing(key) { // changed by another slot's piece: it goes with that one
+		return d
+	}
 	st := op.Offset(image.Pt(w-gtx.Dp(24), (h-gtx.Dp(18))/2)).Push(gtx.Ops)
 	rm.Layout(gtx, func(gtx C) D {
 		sz := image.Pt(gtx.Dp(20), gtx.Dp(18))

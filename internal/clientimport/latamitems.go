@@ -16,9 +16,10 @@ const latamConsumable = 3
 
 // LatamItemScripts copies latam-ro-calc's item scripts (item.json, MIT) to
 // the catalog's items (Item.Latam), with the English name its EQUIP[...]
-// conditions match on. Only bonus lines are kept (lists of strings): the
-// structured auto-cast entries have no counterpart here. Returns how many
-// items got a script.
+// conditions match on: the bonus lines (lists of strings) and the autocasts
+// on an attack (Item.LatamAuto). Left out: autocasts that need a
+// transformation on (requiredEffect) and those on using a skill, which the
+// descriptions give (autoOnSkill). Returns how many items got a script.
 func LatamItemScripts(path string, c *gamedata.Catalog) (int, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -42,6 +43,22 @@ func LatamItemScripts(path string, c *gamedata.Catalog) (int, error) {
 		it.LatamName = strings.TrimSpace(reLatamSlots.ReplaceAllString(li.Name, ""))
 		script := map[string][]string{}
 		for k, raw := range li.Script {
+			if k == "autoCast" {
+				var rules []struct {
+					gamedata.LatamAuto
+					Effect string `json:"requiredEffect"`
+				}
+				if err := json.Unmarshal(raw, &rules); err != nil {
+					return n, err
+				}
+				it.LatamAuto = nil
+				for _, r := range rules {
+					if r.Effect == "" && r.Trigger != "skill-use" {
+						it.LatamAuto = append(it.LatamAuto, r.LatamAuto)
+					}
+				}
+				continue
+			}
 			var lines []string
 			if json.Unmarshal(raw, &lines) != nil || len(lines) == 0 {
 				continue

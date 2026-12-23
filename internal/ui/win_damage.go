@@ -483,7 +483,7 @@ func (a *App) damageTable(d view.DamageView) layout.Widget {
 			row("Chance de acerto", T(th, f1(dm.HitChance)+"%").W()),
 			row("Dano esperado", T(th, num(int64(dm.Expected+0.5))).W(), small(a.T("por uso, com erros e críticos"))),
 		)
-		if w := a.autocastBox(d); w != nil {
+		if w := a.autocastBox(d, nil); w != nil {
 			rows = append(rows, w)
 		}
 		rows = append(rows,

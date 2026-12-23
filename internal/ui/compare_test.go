@@ -7,6 +7,7 @@ import (
 	"gioui.org/io/key"
 
 	"ragnarok-of-building/internal/calc"
+	"ragnarok-of-building/internal/view"
 )
 
 // waitCompare draws frames until the comparison is computed.
@@ -159,5 +160,156 @@ func TestComparePieceGains(t *testing.T) {
 	h.waitReady()
 	if g := a.pieceGains(); g != nil {
 		t.Errorf("gains without a target: %v", g)
+	}
+}
+
+// TestSwapCompare: ⇅ trades the slot's piece between the build and the
+// comparison, back and forth, and leaves the other slots alone.
+func TestSwapCompare(t *testing.T) {
+	h := newHarness(t)
+	a := h.a
+	a.Edit(func(b *calc.Build) {
+		b.Job = 4252
+		b.Equip = map[string]calc.Equip{calc.HeadLow: {Item: 420003}, calc.Weapon: {Item: 1201, Refine: 9}, calc.Shield: {Item: 2102, Refine: 5}}
+	})
+	h.waitReady()
+	start := a.Build()
+	if start.Equip[calc.Shield].Item != 2102 {
+		t.Fatalf("no shield: %v", start.Equip)
+	}
+	a.openCompare(calc.HeadLow)
+	if a.canSwap(calc.HeadLow) {
+		t.Error("⇅ before an item is chosen")
+	}
+	a.editSet(a.V.Swap(a.editBuild(), calc.HeadLow, 410706, -1))
+	a.openCompare(calc.Shoes)
+	a.editSet(a.V.Swap(a.editBuild(), calc.Shoes, 2402, -1))
+	// A two-handed sword, which empties the shield's slot.
+	a.openCompare(calc.Weapon)
+	a.editSet(a.V.Swap(a.editBuild(), calc.Weapon, 1151, -1))
+	check := func(when string, build, comp map[string]int) {
+		t.Helper()
+		h.waitReady()
+		h.waitCompare()
+		b, cb := a.Build(), a.compareBuild()
+		for k, id := range build {
+			if b.Equip[k].Item != id {
+				t.Errorf("%s: build %s = %d, want %d", when, k, b.Equip[k].Item, id)
+			}
+		}
+		for k, id := range comp {
+			if cb.Equip[k].Item != id {
+				t.Errorf("%s: comparison %s = %d, want %d", when, k, cb.Equip[k].Item, id)
+			}
+		}
+	}
+	a.swapCompare(calc.HeadLow)
+	check("headgear", map[string]int{calc.HeadLow: 410706, calc.Shoes: 0, calc.Weapon: 1201, calc.Shield: 2102},
+		map[string]int{calc.HeadLow: 420003, calc.Shoes: 2402, calc.Weapon: 1151, calc.Shield: 0})
+	a.swapCompare(calc.Weapon)
+	check("weapon", map[string]int{calc.HeadLow: 410706, calc.Shoes: 0, calc.Weapon: 1151, calc.Shield: 0},
+		map[string]int{calc.HeadLow: 420003, calc.Shoes: 2402, calc.Weapon: 1201, calc.Shield: 2102})
+	a.swapCompare(calc.Weapon)
+	a.swapCompare(calc.HeadLow)
+	check("back", map[string]int{calc.HeadLow: 420003, calc.Shoes: 0, calc.Weapon: 1201, calc.Shield: 2102},
+		map[string]int{calc.HeadLow: 410706, calc.Shoes: 2402, calc.Weapon: 1151, calc.Shield: 0})
+	if b := a.Build(); b.Equip[calc.Weapon].Refine != 9 || b.Equip[calc.Shield].Refine != 5 {
+		t.Errorf("refines lost: %v", b.Equip)
+	}
+}
+
+// TestAutocastDiff: what the comparison gains and loses in automatic casts.
+func TestAutocastDiff(t *testing.T) {
+	meteor := view.Autocast{Name: "Chuva de Meteoros", Lv: 7, Rate: .15}
+	orbs := view.Autocast{Name: "Invocação do Abismo", Lv: 5, Rate: .14, Limited: true}
+	souls := view.Autocast{Name: "Espíritos Anciões", Lv: 10, Rate: .05}
+	fast, second := orbs, meteor
+	fast.Rate, second.Rate = .13, .07
+	gained, lost := autocastDiff([]view.Autocast{orbs, meteor}, []view.Autocast{fast, meteor, second, souls})
+	if len(gained) != 2 || gained[0] != second || gained[1] != souls || lost[0] || lost[1] {
+		t.Errorf("gained %+v, lost %v", gained, lost)
+	}
+	gained, lost = autocastDiff([]view.Autocast{orbs, souls}, []view.Autocast{orbs})
+	if len(gained) != 0 || lost[0] || !lost[1] {
+		t.Errorf("gained %+v, lost %v", gained, lost)
+	}
+}
+
+// TestSwapOneSlot: with several slots in comparison ⇅ changes only its own,
+// also when the neighbour slot is empty in the build or the comparison.
+func TestSwapOneSlot(t *testing.T) {
+	h := newHarness(t)
+	a := h.a
+	const loki, seal, cd, mask = 410233, 420213, 420003, 436031 // the mask takes the middle and lower slots
+	mid, low, wpn, shd := calc.HeadMid, calc.HeadLow, calc.Weapon, calc.Shield
+	type set map[string]int
+	for _, x := range []struct {
+		name        string
+		build, comp set
+		swap        string
+		wantB       set
+		wantC       set
+	}{
+		{"neighbour empty in the build", set{low: seal}, set{mid: loki, low: cd}, low, set{mid: 0, low: cd}, set{mid: loki, low: seal}},
+		{"slot empty in the build", set{low: seal}, set{mid: loki, low: cd}, mid, set{mid: loki, low: seal}, set{mid: 0, low: cd}},
+		{"both slots empty in the build", set{}, set{mid: loki, low: cd}, low, set{mid: 0, low: cd}, set{mid: loki, low: 0}},
+		{"weapon, no shield in the build", set{wpn: 1201}, set{wpn: 1202, shd: 2102}, wpn, set{wpn: 1202, shd: 0}, set{wpn: 1201, shd: 2102}},
+		{"shield alone", set{wpn: 1201}, set{wpn: 1202, shd: 2102}, shd, set{wpn: 1201, shd: 2102}, set{wpn: 1202, shd: 0}},
+		{"accessories", set{calc.AccLeft: 2977, calc.AccRight: 2978}, set{calc.AccLeft: 2978, calc.AccRight: 2977}, calc.AccLeft,
+			set{calc.AccLeft: 2978, calc.AccRight: 2978}, set{calc.AccLeft: 2977, calc.AccRight: 2977}},
+		{"a mask of two slots", set{mid: loki, low: seal}, set{low: mask}, low, set{mid: mask, low: mask}, set{mid: loki, low: seal}},
+	} {
+		a.clearCompare()
+		a.Edit(func(b *calc.Build) {
+			b.Job, b.BaseLv = 4260, 250
+			b.Equip = map[string]calc.Equip{}
+			for k, id := range x.build {
+				b.Equip[k] = calc.Equip{Item: id}
+			}
+		})
+		h.waitReady()
+		for _, k := range calc.Slots {
+			if id := x.comp[k]; id != 0 {
+				a.openCompare(k)
+				a.editSet(a.V.Swap(a.editBuild(), k, id, -1))
+			}
+		}
+		check := func(when string, wb, wc set) {
+			t.Helper()
+			h.waitReady()
+			h.waitCompare()
+			b, cb := a.Build(), a.compareBuild()
+			for k, id := range wb {
+				if b.Equip[k].Item != id {
+					t.Errorf("%s, %s: build %s = %d, want %d", x.name, when, k, b.Equip[k].Item, id)
+				}
+			}
+			for k, id := range wc {
+				if cb.Equip[k].Item != id {
+					t.Errorf("%s, %s: comparison %s = %d, want %d", x.name, when, k, cb.Equip[k].Item, id)
+				}
+			}
+		}
+		before := a.compareBuild()
+		a.swapCompare(x.swap)
+		check("swapped", x.wantB, x.wantC)
+		if !a.canSwap(x.swap) {
+			t.Errorf("%s: no way back", x.name)
+		}
+		a.swapCompare(x.swap)
+		back := set{}
+		for k := range x.wantC {
+			back[k] = before.Equip[k].Item
+		}
+		check("back", x.build, back)
+	}
+	// The mask's other slot shows as compared too, and goes with it.
+	if got := a.compared(); len(got) != 2 {
+		t.Errorf("compared %v, want the lower and middle slots", got)
+	}
+	a.openCompare(calc.Shoes)
+	a.closeCompare(low)
+	if a.differs(mid) || a.differs(low) {
+		t.Errorf("the mask stayed in the comparison: %v", a.ecmp.over)
 	}
 }

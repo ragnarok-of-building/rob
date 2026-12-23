@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -409,7 +410,11 @@ func (a *App) resumoBody(gtx C) D {
 				extra = append(extra, Row(4, killParts...), hit)
 				ws = append(ws, Row(14, extra...))
 			}
-			if w := a.autocastBox(d); w != nil {
+			other := (*view.DamageView)(nil)
+			if cmp {
+				other = &cv.D
+			}
+			if w := a.autocastBox(d, other); w != nil {
 				ws = append(ws, w)
 			}
 			ws = append(ws, a.dpsRows(d, expected, cmp, cv.D, cexp)...)
@@ -620,11 +625,42 @@ func gainText(now, other float64, lang string) string {
 	return "▼ −" + txt + "%"
 }
 
-// autocastBox splits the damage per use between the skill and what the gear
-// casts by itself on using it: a thin bar with each one's share and a
-// legend (the autocasts in purple). nil when there is none.
-func (a *App) autocastBox(d view.DamageView) layout.Widget {
-	if len(d.Autocasts) == 0 || d.Dmg.Expected <= 0 {
+// autocastDiff is what the comparison's casts (other) have that the build's
+// (now) do not, and which of the build's the comparison loses. Casts are the
+// same with the same skill, level and chance; the orbs' chance follows the
+// attack speed, so it is not looked at.
+func autocastDiff(now, other []view.Autocast) (gained []view.Autocast, lost []bool) {
+	lost = make([]bool, len(now))
+	for i := range lost {
+		lost[i] = true
+	}
+	for _, o := range other {
+		found := false
+		for i, n := range now {
+			if lost[i] && n.Name == o.Name && n.Lv == o.Lv && (n.Limited || o.Limited || math.Abs(n.Rate-o.Rate) < 1e-9) {
+				lost[i], found = false, true
+				break
+			}
+		}
+		if !found {
+			gained = append(gained, o)
+		}
+	}
+	return gained, lost
+}
+
+// autocastBox splits the damage per use between the attack and what is cast
+// by itself on using it (gear, pet, class): a thin bar with each one's share and a
+// legend (the autocasts in purple). Next to a comparison (other), the casts
+// only it has follow in green and the ones it loses are in red. nil when
+// there is none.
+func (a *App) autocastBox(d view.DamageView, other *view.DamageView) layout.Widget {
+	var gained []view.Autocast
+	lost := make([]bool, len(d.Autocasts))
+	if other != nil {
+		gained, lost = autocastDiff(d.Autocasts, other.Autocasts)
+	}
+	if len(d.Autocasts)+len(gained) == 0 || d.Dmg.Expected <= 0 {
 		return nil
 	}
 	th := a.Th
@@ -633,22 +669,41 @@ func (a *App) autocastBox(d view.DamageView) layout.Widget {
 		name, note string
 		val        float64
 		col        color.NRGBA
+		text       color.NRGBA // the name and note's (zero: the usual)
 	}
 	own := total
 	for _, ac := range d.Autocasts {
 		own -= ac.Rate * ac.Expected
 	}
-	parts := []part{{name: d.Autocasts[0].On, val: own, col: ColSkillPart}}
-	for i, ac := range d.Autocasts {
+	on := ""
+	for _, ac := range append(slices.Clone(d.Autocasts), gained...) {
+		on = ac.On
+	}
+	parts := []part{{name: on, val: own, col: ColSkillPart}}
+	newPart := func(ac view.Autocast, col color.NRGBA) part {
 		note := a.T("autocast")
 		if ac.Rate < 1 {
-			note += " · " + fmt.Sprintf(a.T("%s%% de chance"), strconv.FormatFloat(ac.Rate*100, 'f', -1, 64))
+			if note += " · "; len(d.Autocasts)+len(gained) > 1 { // a list: the colour says it
+				note = ""
+			}
+			note += fmt.Sprintf(a.T("%s%% de chance"), strings.TrimSuffix(strings.TrimSuffix(a.decimal(ac.Rate*100), ",0"), ".0"))
 		}
+		if ac.Limited {
+			// as fast as they come back; short, to fit the narrow column
+			note = strings.TrimSuffix(strings.TrimSuffix(a.decimal(ac.Rate*100), ",0"), ".0") + "% (" + a.T("orbes") + ")"
+		}
+		return part{name: ac.Name + " " + a.T("Nv.") + " " + strconv.Itoa(ac.Lv), note: note, val: ac.Rate * ac.Expected, col: col}
+	}
+	for i, ac := range d.Autocasts {
 		col := ColAuto
-		if i > 0 {
+		if i%2 == 1 {
 			col = ColAutoLight
 		}
-		parts = append(parts, part{name: ac.Name + " " + a.T("Nv.") + " " + strconv.Itoa(ac.Lv), note: note, val: ac.Rate * ac.Expected, col: col})
+		p := newPart(ac, col)
+		if lost[i] {
+			p.text = ColDown
+		}
+		parts = append(parts, p)
 	}
 	bar := func(gtx C) D {
 		w, h, r := gtx.Constraints.Max.X, gtx.Dp(8), gtx.Dp(4)
@@ -671,22 +726,42 @@ func (a *App) autocastBox(d view.DamageView) layout.Widget {
 		return D{Size: image.Pt(w, h)}
 	}
 	ws := []layout.Widget{bar}
-	for _, p := range parts {
+	rows := slices.Clone(parts) // the bar is the build's alone
+	for _, ac := range gained {
+		p := newPart(ac, ColUp)
+		p.text = ColUp
+		rows = append(rows, p)
+	}
+	for i, p := range rows {
+		sign, of := "", total
+		if i >= len(parts) {
+			sign, of = "+", other.Dmg.Expected
+		} else if p.text != (color.NRGBA{}) {
+			sign = "−"
+		}
 		swatch := func(gtx C) D {
 			s := gtx.Dp(9)
 			FillRound(gtx, image.Rect(0, 0, s, s), p.col, 2, 2, 2, 2)
 			return D{Size: image.Pt(s, s)}
 		}
-		name := []layout.Widget{T(th, p.name).Sz(SmallText).W()}
-		if p.note != "" {
-			name = append(name, B(th, p.note).Sz(SmallText).C(ColAuto).W())
+		title, note, val := T(th, p.name).Sz(SmallText), B(th, p.note).Sz(SmallText).C(ColAuto), B(th, sign+view.FmtInt(int64(p.val+0.5))).Sz(SmallText)
+		if sign != "" {
+			title, note, val = title.C(p.text), note.C(p.text), val.C(p.text)
 		}
-		pct := strconv.FormatFloat(100*p.val/total, 'f', 0, 64) + "%"
+		name := []layout.Widget{title.W()}
+		if p.note != "" {
+			name = append(name, note.W())
+		}
+		share := 100 * p.val / of
+		pct := strconv.FormatFloat(share, 'f', 0, 64) + "%"
+		if share > 0 && share < 0.5 {
+			pct = "<1%"
+		}
 		ws = append(ws, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(swatch), layout.Rigid(Gap(5, 0)),
 				layout.Flexed(1, Row(5, name...)),
-				layout.Rigid(B(th, view.FmtInt(int64(p.val+0.5))).Sz(SmallText).W()),
+				layout.Rigid(val.W()),
 				layout.Rigid(Gap(6, 0)),
 				layout.Rigid(func(gtx C) D {
 					gtx.Constraints.Min.X = gtx.Dp(28)

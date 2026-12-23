@@ -1,88 +1,79 @@
 package view
 
 import (
+	"math"
 	"sort"
-	"strconv"
-	"strings"
 
 	"ragnarok-of-building/internal/calc"
 	"ragnarok-of-building/internal/gamedata"
 )
 
-// Autocast is a skill the gear casts on using the attack's skill
-// (bAutoSpellOnSkill): its damage on the target, counted in the expected
-// damage per use at its chance.
+// Autocast is a skill cast by itself on the attack (calc.Autocasts): its
+// damage on the target, counted in the expected damage per use at its
+// chance.
 type Autocast struct {
-	On       string // the skill used
+	On       string // the attack used
 	Name     string // the skill cast
 	Lv       int
-	Rate     float64 // 0-1
+	Rate     float64 // casts per use, 0-1
 	Expected float64 // expected damage of one cast
+	// Limited: Rate is below the skill's chance, because the attack is
+	// faster than what the casts spend comes back (the abyss orbs).
+	Limited bool
 }
 
-// autocasts lists the damaging skills the build casts on using skill, with
-// their damage against m: rAthena's
-//
-//	bonus4 bAutoSpellOnSkill,"on","cast",lv,rate;      (rate in 1/10 %)
-//	bonus5 bAutoSpellOnSkill,"on","cast",lv,rate,flag; (flag&1: on the user)
-//
-// Casts on the user (Escudo Mágico...) and skills without a damage formula
-// (Lex Aeterna, Ferimento Mortal...) are left out.
-func autocasts(b calc.Build, r calc.Result, c *gamedata.Catalog, m *gamedata.Monster, on string, in calc.FormulaInput, l string) []Autocast {
-	if on == "" || m == nil {
+// autocasts lists the damaging skills the build casts by itself on using the
+// skill on ("" = the basic attack, perSec times a second), with their damage
+// against m. Skills without a damage formula (Lex Aeterna, Ferimento
+// Mortal...) are left out.
+func autocasts(b calc.Build, r calc.Result, c *gamedata.Catalog, m *gamedata.Monster, on string, magic bool, perSec float64, in calc.FormulaInput, l string) []Autocast {
+	if m == nil {
 		return nil
 	}
-	type key struct {
-		code string
-		lv   int
-	}
-	rates := map[key]int{}
-	for k, v := range r.Extra {
-		f := strings.Fields(k)
-		if len(f) < 4 || f[0] != "bAutoSpellOnSkill" || !strings.EqualFold(strings.Trim(f[1], `"`), on) {
-			continue
-		}
-		lv, err := strconv.Atoi(f[3])
-		if err != nil || lv <= 0 {
-			continue
-		}
-		rate := v
-		if len(f) == 5 { // bonus5: the value is the flag
-			if v&1 != 0 {
-				continue
-			}
-			if rate, err = strconv.Atoi(f[4]); err != nil {
-				continue
-			}
-		}
-		if rate > 0 {
-			rates[key{strings.Trim(f[2], `"`), lv}] += rate
-		}
-	}
 	var out []Autocast
-	for k, rate := range rates {
-		var sk *gamedata.Skill
-		for _, x := range c.Skills {
-			if x.Code == k.code {
-				sk = x
-				break
-			}
-		}
-		f := calc.FormulaFor(c, b.Phase, b.Job, k.code)
+	picked := map[string]int{} // calc.Autocast.Pick -> its place in out
+	for _, k := range calc.Autocasts(b, r, c, on, magic) {
+		sk, f := calc.SkillByCode(c, k.Skill), calc.CastFormula(c, b.Phase, b.Job, k.Skill)
 		if sk == nil || f == nil {
 			continue
 		}
 		if vs := f.Variants(); len(vs) > 1 {
-			f = f.Pick(0)
+			f = f.Pick(k.Variant)
 		}
 		x := in
-		x.Lv, x.Stack = k.lv, 0
-		d := calc.Damage(b, r, c, m, calc.Attack{SkillCode: k.code, Formula: f, Input: x, Element: b.Atk.Element})
+		x.Lv, x.Stack = k.Lv, 0
+		d := calc.Damage(b, r, c, m, calc.Attack{SkillCode: k.Skill, Formula: f, Input: x, Element: b.Atk.Element})
 		if d.Expected <= 0 {
 			continue
 		}
-		out = append(out, Autocast{Name: sk.Name.Get(l), Lv: k.lv, Rate: min(1, float64(rate)/1000), Expected: d.Expected})
+		a := Autocast{Name: sk.Name.Get(l), Lv: k.Lv, Rate: k.Rate, Expected: d.Expected}
+		if k.MaxPerSec > 0 && perSec > 0 && k.MaxPerSec/perSec < a.Rate {
+			a.Rate, a.Limited = k.MaxPerSec/perSec, true
+		}
+		if k.Pick != "" {
+			if i, ok := picked[k.Pick]; ok {
+				if a.Rate*a.Expected > out[i].Rate*out[i].Expected {
+					out[i] = a
+				}
+				continue
+			}
+			picked[k.Pick] = len(out)
+		}
+		out = append(out, a)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Rate*out[i].Expected > out[j].Rate*out[j].Expected })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Rate*out[i].Expected > out[j].Rate*out[j].Expected })
 	return out
+}
+
+// addAutocasts counts what the attack casts by itself in its damage per use
+// and in the uses to kill.
+func (v *damageView) addAutocasts(as []Autocast, on string) {
+	v.Autocasts = as
+	for i, ac := range as {
+		as[i].On = on
+		v.Dmg.Expected += ac.Rate * ac.Expected
+	}
+	if len(as) > 0 && v.Dmg.Expected > 0 && v.Target.HP > 0 {
+		v.Dmg.HitsToKill = int(math.Ceil(float64(v.Target.HP) / v.Dmg.Expected))
+	}
 }

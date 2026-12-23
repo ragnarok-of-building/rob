@@ -59,6 +59,11 @@ var efstStates = map[int]struct {
 	1403: {"_Meister_Rush", 10, "MT_RUSH_QUAKE"},      // Avanço (EFST_RUSH_QUAKE2), at the Avanço Sísmico learned
 	1248: {"Research Report", 1, ""},                  // Eureka
 	1039: {"Universe Stance", 3, "SJ_UNIVERSESTANCE"}, // Postura do Universo
+	// Mandraque: Invocação do Abismo and Desejo das Sombras cast by
+	// themselves on basic attacks (calc.Autocasts).
+	1244: {"From the Abyss", 5, "ABC_FROM_THE_ABYSS"},
+	1245: {"Abyss Slayer", 10, "ABC_ABYSS_SLAYER"}, // Sangue-Frio
+	393:  {"Auto Shadow Spell", 10, "SC_AUTOSHADOWSPELL"},
 	// Shura and Inquisidor.
 	86:   {"Fury", 5, "MO_EXPLOSIONSPIRITS"},
 	410:  {"Rising Dragon", 10, "SR_RAISINGDRAGON"},

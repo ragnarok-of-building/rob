@@ -114,3 +114,24 @@ func TestCritHits(t *testing.T) {
 		}
 	}
 }
+
+// TestGroundSkillHits: a ground skill's hits come from its unit (Fenda do
+// Abismo in a Mandraque replay) and count for who cast it.
+func TestGroundSkillHits(t *testing.T) {
+	const me, other = 100, 200
+	unit := func(id, by uint32) []byte {
+		p := make([]byte, 23)
+		binary.LittleEndian.PutUint16(p, 0x09ca)
+		binary.LittleEndian.PutUint32(p[4:], id)
+		binary.LittleEndian.PutUint32(p[8:], by)
+		return p
+	}
+	all := summarizeDamage(me, "Eu", nil, [][]byte{
+		entry(1, objMonster, 1002, ""), entry(other, objPC, 4302, "Outro"),
+		unit(50, me), unit(51, other), skillHit(5321, 50, 1, 3000), skillHit(83, 51, 1, 700),
+		skillHit(5321, 52, 1, 999), // a unit nobody is known to have cast
+	})
+	if len(all) != 2 || all[0].Total != 3000 || all[0].Skills[0].Skill != 5321 || all[1].Total != 700 {
+		t.Fatalf("%+v", all)
+	}
+}

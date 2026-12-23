@@ -122,7 +122,7 @@ func (a *App) equipBody(gtx C) D {
 						if sv.Side == side {
 							sv := sv
 							ws = append(ws, func(gtx C) D {
-								if !a.comparing(sv.Key) {
+								if !a.comparing(sv.Key) && !a.differs(sv.Key) {
 									return a.equipSlot(gtx, sv)
 								}
 								return Col(3,
@@ -209,6 +209,11 @@ func (a *App) equipSlot(gtx C, sv view.SlotView) D {
 		a.wSlot.Placed = true
 	}
 	defer func() { at.Track(gtx, a.Desk, image.Pt(gtx.Constraints.Max.X, gtx.Dp(equipSlotH))) }()
+	swap := !sv.Blocked && a.canSwap(sv.Key)
+	btns := unit.Dp(34) // the corner's buttons
+	if swap {
+		btns += 25
+	}
 	d := cl.Layout(gtx, func(gtx C) D {
 		w, h := gtx.Constraints.Max.X, gtx.Dp(equipSlotH)
 		r := image.Rectangle{Max: image.Pt(w, h)}
@@ -221,7 +226,7 @@ func (a *App) equipSlot(gtx C, sv view.SlotView) D {
 		Fill(gtx, r, bg)
 		Border(gtx, r, ColListBorder, 1, 2)
 		g := gtx
-		g.Constraints = layout.Exact(image.Pt(w-gtx.Dp(34), h))
+		g.Constraints = layout.Exact(image.Pt(w-gtx.Dp(btns), h))
 		st := op.Offset(image.Pt(gtx.Dp(4), 0)).Push(gtx.Ops)
 		layout.Flex{Alignment: layout.Middle}.Layout(g,
 			layout.Rigid(func(gtx C) D {
@@ -255,6 +260,11 @@ func (a *App) equipSlot(gtx C, sv view.SlotView) D {
 		st := op.Offset(image.Pt(d.Size.X-gtx.Dp(26), (h-gtx.Dp(18))/2)).Push(gtx.Ops)
 		a.compareToggle(gtx, sv.Key, func() image.Point { return at.Origin.Add(image.Pt(0, 2*h+gtx.Dp(3))) })
 		st.Pop()
+		if swap {
+			st := op.Offset(image.Pt(d.Size.X-gtx.Dp(51), (h-gtx.Dp(18))/2)).Push(gtx.Ops)
+			a.swapButton(gtx, sv.Key)
+			st.Pop()
+		}
 	}
 	if sv.Item != nil && cl.Hovered() {
 		a.Desk.ShowTip(func(gtx C) D { return a.equippedTip(gtx, sv) })
