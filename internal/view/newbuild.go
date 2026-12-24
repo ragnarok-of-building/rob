@@ -1,7 +1,9 @@
 package view
 
 import (
+	"fmt"
 	"sort"
+	"strings"
 
 	"ragnarok-of-building/internal/calc"
 	"ragnarok-of-building/internal/gamedata"
@@ -65,10 +67,47 @@ func (s *Server) importReplay(buf []byte, l string) (calc.Build, []string, *rdmg
 	b, notes := replay.ToBuild(snap, s.opt.Catalog)
 	b.Target = replayTarget(snap, s.opt.Catalog)
 	notes = append(notes, calc.Normalize(&b, s.opt.Catalog)...)
+	notes = append(notes, missingTraits(&b, snap, s.opt.Catalog)...)
 	for i := range notes {
 		notes[i] = tr(l, notes[i])
 	}
 	return b, notes, replayDamageView(snap, s.opt.Catalog, l), nil
+}
+
+// missingTraits handles a recording that carried some of the traits only.
+// CON gives HIT +2, and P.ATQ and S.ATQM +1 per 5 points: when the game's
+// three values are above the calculator's by exactly what one CON gives,
+// that is the CON. The traits still missing go in a note.
+func missingTraits(b *calc.Build, snap *replay.Snapshot, c *gamedata.Catalog) []string {
+	if j := c.Jobs[b.Job]; j == nil || !j.Fourth || len(snap.Traits) == 0 {
+		return nil
+	}
+	var notes []string
+	has := func(i int) bool { _, ok := snap.Traits[i]; return ok }
+	found := false
+	hit, ok1 := snap.Params[replay.ParamHIT]
+	patk, ok2 := snap.Params[replay.ParamPATK]
+	smatk, ok3 := snap.Params[replay.ParamSMATK]
+	if !has(calc.CON) && has(calc.POW) && has(calc.SPL) && ok1 && ok2 && ok3 {
+		try := b.Clone()
+		try.Traits[calc.CON] = (hit - calc.Compute(*b, c).HIT) / 2
+		if con := try.Traits[calc.CON]; con >= 5 && con <= 110 {
+			if r := calc.Compute(try, c); r.HIT == hit && r.PATK == patk && r.SMATK == smatk {
+				b.Traits[calc.CON], found = con, true
+				notes = append(notes, fmt.Sprintf("CON %d, que a gravação não trouxe, saiu do HIT, P.ATQ e S.ATQM gravados.", con))
+			}
+		}
+	}
+	var missing []string
+	for i, n := range []string{"POW", "STA", "WIS", "SPL", "CON", "CRT"} {
+		if !has(i) && !(i == calc.CON && found) {
+			missing = append(missing, n)
+		}
+	}
+	if len(missing) > 0 {
+		notes = append(notes, fmt.Sprintf("A gravação não trouxe estes traços: %s. Confira-os na janela de atributos.", strings.Join(missing, ", ")))
+	}
+	return notes
 }
 
 // replayTarget is the monster the recording character damaged the most

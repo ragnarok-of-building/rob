@@ -1069,7 +1069,7 @@ var known = map[string]bool{
 	"bPow": true, "bSta": true, "bWis": true, "bSpl": true, "bCon": true, "bCrt": true, "bAllTraitStats": true,
 	"bMaxHP": true, "bMaxHPrate": true, "bMaxSP": true, "bMaxSPrate": true, "bMaxAP": true, "bMaxAPrate": true,
 	"bBaseAtk": true, "bAtk": true, "bAtk2": true, "bAtkRate": true, "bWeaponAtkRate": true,
-	"bMatk": true, "bMatkRate": true, "bWeaponMatkRate": true,
+	"bMatk": true, "bMatkRate": true, "bMagicTaken": true, "bWeaponMatkRate": true,
 	"bHit": true, "bHitRate": true, "bFlee": true, "bFleeRate": true, "bFlee2": true, "bFlee2Rate": true,
 	"bCritical": true, "bCriticalRate": true, "bDef": true, "bDefRate": true, "bDef2": true, "bDef2Rate": true,
 	"bMdef": true, "bMdefRate": true, "bMdef2": true, "bMdef2Rate": true,

@@ -59,20 +59,23 @@ type Snapshot struct {
 	Job        int
 	BaseLv     int
 	JobLv      int
-	Stats      [6]int      // allocated STR AGI VIT INT DEX LUK (no gear)
+	Stats      [6]int // allocated STR AGI VIT INT DEX LUK (no gear)
 	// MaxHP and MaxSP as the game showed them when recording started
 	// (0 = not in the recording).
 	MaxHP, MaxSP int
-	Traits     map[int]int // allocated POW..CRT (0-5); only those the recording carried
-	Equipped   []Item
-	Inventory  []Item
-	Skills     map[int]int // learned skill ID -> level
+	Traits       map[int]int // allocated POW..CRT (0-5); only those the recording carried
+	Equipped     []Item
+	Inventory    []Item
+	Skills       map[int]int // learned skill ID -> level
 	// Client status (EFST) ids up on the character at its biggest hit on a
 	// monster (at the end of the recording when it hit none).
 	Statuses []int
 	// StatusVals: the value of the statuses that carry one (val1), at the
 	// same moment; only those read (EfstAimCount).
 	StatusVals map[int]int
+	// Params: HIT, P.ATQ and S.ATQM (Param*) as the game showed them at that
+	// moment; only those the recording carried.
+	Params map[int]int
 	// Ammo is the equipped ammunition (0 = none seen): the stack the
 	// recording spends, since the snapshot flags several as worn.
 	Ammo int
@@ -256,7 +259,12 @@ func Decode(buf []byte) (s *Snapshot, err error) {
 	s.Ammo = wornAmmo(s.Inventory, stream)
 	aid := uint32(u32(session, 1010))
 	s.Damage = summarizeDamage(aid, s.Player, first, stream)
-	s.Statuses, s.StatusVals = activeStatuses(aid, efst, first, stream)
+	s.Statuses, s.StatusVals, s.Params = activeStatuses(aid, efst, first, stream)
+	if _, ok := s.Params[ParamHIT]; !ok { // no change during the recording
+		if v := u32(session, 1046); v > 0 {
+			s.Params[ParamHIT] = v
+		}
+	}
 	for _, d := range s.Damage {
 		d.DurationMs = u32(replayData, 970)
 		if d.Self {

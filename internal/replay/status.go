@@ -2,6 +2,7 @@ package replay
 
 import (
 	"encoding/binary"
+	"maps"
 	"sort"
 )
 
@@ -11,12 +12,14 @@ import (
 // 0x0983 also val1 u32 @17). It returns the set as it was at the
 // character's biggest hit on a monster, the moment a damage check compares
 // against, or at the end when it hit nothing, and the values of the
-// statuses in valued.
+// statuses in valued and of Params.
 //
 // The Mira Focalizada count (EfstAimCount) is spent by the skill: the
 // client gets it back to 0 just before the hits, which were dealt with the
 // count it had, so a hit takes the count from before that reset.
-func activeStatuses(aid uint32, start []chunk, initial, stream [][]byte) ([]int, map[int]int) {
+func activeStatuses(aid uint32, start []chunk, initial, stream [][]byte) ([]int, map[int]int, map[int]int) {
+	params := map[int]int{}
+	var atParams map[int]int
 	on := map[int]bool{}
 	val := map[int]int{}
 	spent := map[int]int{} // count reset by the cast: the value it had
@@ -82,6 +85,13 @@ func activeStatuses(aid uint32, start []chunk, initial, stream [][]byte) ([]int,
 				}
 				on[id] = p[8] != 0
 			}
+		case 0x00b0:
+			if len(p) >= 8 {
+				switch id := int(binary.LittleEndian.Uint16(p[2:])); id {
+				case ParamHIT, ParamPATK, ParamSMATK:
+					params[id] = int(int32(u32(4)))
+				}
+			}
 		case 0x01de, 0x08c8, 0x02e1:
 			src, dst, at0 := 0, 0, 0
 			switch binary.LittleEndian.Uint16(p) {
@@ -102,6 +112,7 @@ func activeStatuses(aid uint32, start []chunk, initial, stream [][]byte) ([]int,
 			if d := int64(int32(u32(at0))); d > best {
 				best, at = d, snap()
 				atVal = snapVal()
+				atParams = maps.Clone(params)
 			}
 		}
 	}
@@ -114,14 +125,22 @@ func activeStatuses(aid uint32, start []chunk, initial, stream [][]byte) ([]int,
 	if at == nil {
 		at = snap()
 		atVal = snapVal()
+		atParams = params
 	}
 	out := make([]int, 0, len(at))
 	for id := range at {
 		out = append(out, id)
 	}
 	sort.Ints(out)
-	return out, atVal
+	return out, atVal, atParams
 }
+
+// The character's own values (0x00b0) activeStatuses keeps.
+const (
+	ParamHIT   = 49
+	ParamPATK  = 225
+	ParamSMATK = 226
+)
 
 // valued are the statuses whose value activeStatuses keeps.
 var valued = map[int]bool{EfstAimCount: true}

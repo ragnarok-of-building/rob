@@ -376,7 +376,6 @@ func (s *Server) pickItems(slot string, card bool, idx, item, jobID int, q, l st
 	return out
 }
 
-
 // skillTreeData prepares the skill window for a job (shared by /skills and /build).
 func (s *Server) skillTreeData(jobID, jobLv int, l string, levels map[int]int) map[string]any {
 	c := s.opt.Catalog
@@ -466,7 +465,7 @@ var bonusLabels = map[string]string{
 	"bPow": "POW", "bSta": "STA", "bWis": "WIS", "bSpl": "SPL", "bCon": "CON", "bCrt": "CRT", "bAllTraitStats": "Todos os traços",
 	"bMaxHP": "HP Máx.", "bMaxHPrate": "HP Máx.", "bMaxSP": "SP Máx.", "bMaxSPrate": "SP Máx.", "bMaxAP": "AP Máx.",
 	"bBaseAtk": "ATQ base", "bAtk": "ATQ", "bAtk2": "ATQ", "bAtkRate": "Dano físico", "bWeaponAtkRate": "ATQ da arma",
-	"bMatk": "ATQM", "bMatkRate": "Dano mágico", "bWeaponMatkRate": "ATQM da arma",
+	"bMatk": "ATQM", "bMatkRate": "Dano mágico", "bMagicTaken": "Dano mágico no alvo", "bWeaponMatkRate": "ATQM da arma",
 	"bHit": "Precisão", "bHitRate": "Precisão", "bFlee": "Esquiva", "bFleeRate": "Esquiva", "bFlee2": "Esquiva perfeita",
 	"bCritical": "Crítico", "bCriticalRate": "Crítico", "bDef": "DEF", "bDefRate": "DEF", "bDef2": "DEF suave",
 	"bMdef": "DEFM", "bMdefRate": "DEFM", "bMdef2": "DEFM suave",
